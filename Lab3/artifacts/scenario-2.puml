@@ -1,61 +1,93 @@
 @startuml
-title Scenario 2 — Cash or terminal payment at cashier (UC-05)
+title Scenario 2 — Payment authorization declined (US-03-S2, UC-03)
 skinparam sequenceMessageAlign center
+hide footbox
 
 actor "User" as User
-actor "Cashier" as Cashier
 participant "Frontend" as Frontend
 participant "Backend" as Backend
 participant "Database" as Database
-participant "Payment Terminal" as Terminal
+participant "Payment Gateway" as Gateway
 
 autonumber
 
-activate User
-activate Cashier
+User -> Frontend: choose reserved book, click "Proceed to payment"
 activate Frontend
-
-User -> Cashier: provide reservation ID at the counter
-Cashier -> Frontend: type reservation ID into POS search field
-
-Frontend -> Backend: GET /api/v1/reservations/{reservation_id}
+Frontend -> Backend: POST /api/v1/reservations/{reservation_id}/payment\n{deliveryService, branchOffice, paymentMethod}
 activate Backend
-Backend -> Database: findReservation {reservation_id}
+Backend -> Database: fetchReservation {reservation_id}
 activate Database
-Database --> Backend: {status: PENDING, copyId, title, copyStatus: RESERVED, amount, version}
+Database --> Backend: {status: PENDING, expires_at, rental_price, version}
 deactivate Database
-Backend --> Frontend: 200 OK {reservation, bookCopy, amount}
-deactivate Backend
 
-Frontend -> Cashier: show order details on POS monitor
-Cashier -> User: ask payment method: cash or card
+alt Reservation.status == PENDING and nowUTC < expires_at
+  Backend -> Database: createDelivery {service, branch_office, cost, status: PENDING}
+  activate Database
+  Database --> Backend: {delivery_id}
+  deactivate Database
 
-alt Payment method == CASH
-  Cashier -> Frontend: select "Cash" on POS interface
-  Frontend -> Cashier: calculate and display change due
-  Cashier -> User: accept cash and hand over change
-else Payment method == POS_TERMINAL
-  Cashier -> Frontend: select "Pay by card" on POS interface
-  Frontend -> Terminal: POST /api/v1/terminal/charge {amount}
-  activate Terminal
-  User -> Terminal: tap card and enter PIN
-  Terminal --> Frontend: payment status: AUTHORIZED
-  deactivate Terminal
+  Backend -> Gateway: POST /api/v1/payments/sessions\n{amount, reservation_id, return_url}
+  activate Gateway
+  Gateway --> Backend: {payment_url, external_transaction_id}
+  deactivate Gateway
+
+  Backend -> Database: createPayment {reservation_id, amount,\nmethod: ONLINE_GATEWAY, status: PENDING,\nexternal_transaction_id,\ngraceExpiresAt = expires_at + 5m UTC}
+  activate Database
+  Database --> Backend: {payment_id}
+  deactivate Database
+
+  Backend --> Frontend: 200 OK {payment_url, order_number: reservation_id}
+
+  Frontend -> User: HTTP 302 redirect to payment_url
+
+  User -> Gateway: enter card details and confirm payment
+  activate Gateway
+  Gateway -> Backend: webhook POST /api/v1/webhooks/payment\n{external_transaction_id, status: DECLINED}
+
+  Backend -> Database: fetchPaymentAndReservation {external_transaction_id}
+  activate Database
+  Database --> Backend: {payment_id, reservation_id, graceExpiresAt, version}
+  deactivate Database
+
+  alt Payment.status == AUTHORIZED
+    Backend -> Database: finalizeReservation {version,\nPayment: AUTHORIZED,\nReservation: PAID,\nReceipt: {borrowed_at, due_date UTC},\nBookCopy: IN_USE}
+    activate Database
+    Database --> Backend: {payment_id, receipt_id}
+    deactivate Database
+    Backend --> Gateway: 200 OK
+    deactivate Gateway
+    Gateway -> User: HTTP 302 redirect to /orders/{reservation_id}/result
+    deactivate Gateway
+  else Payment.status != AUTHORIZED
+    Backend -> Database: markPaymentFailed {payment_id, status: FAILED}
+    activate Database
+    Database --> Backend: {rows_updated}
+    deactivate Database
+
+    ' No Receipt is created
+    ' BookCopy stays out of IN_USE
+
+    Backend --> Gateway: 200 OK
+    deactivate Gateway
+
+    Gateway -> User: HTTP 302 redirect to /orders/{reservation_id}/result?error=payment_declined
+    deactivate Gateway
+
+    Frontend -> User: display "Payment declined — authorization failed"
+  end
+else Reservation expired or not PENDING
+  Backend -> Database: expireReservation {version,\nReservation: EXPIRED, BookCopy: AVAILABLE}
+  activate Database
+  Database --> Backend: {reservation_expired}
+  deactivate Database
+
+  Backend --> Frontend: 410 Gone {error: Reservation expired}
+
+  Frontend -> User: display "Payment failed — reservation has expired"
 end
 
-Frontend -> Backend: POST /api/v1/payments\n{reservation_id, method: CASH|POS_TERMINAL,\nstatus: AUTHORIZED, amount}
-activate Backend
-Backend -> Database: recordPaymentAndIssueReceipt\n{version, Payment AUTHORIZED,\nReceipt {borrowed_at, due_date UTC},\nReservation FULFILLED, copy status IN_USE}
-activate Database
-Database --> Backend: {paymentId, receiptId, dueDate}
-deactivate Database
-Backend --> Frontend: 200 OK {receiptId, dueDate}
 deactivate Backend
-
-Frontend -> Cashier: print receipt with due date
-Cashier -> User: hand over book copy and receipt
-
-deactivate Cashier
 deactivate Frontend
-deactivate User
+
+duplicate participants
 @enduml

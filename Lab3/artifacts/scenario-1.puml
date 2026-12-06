@@ -1,6 +1,7 @@
 @startuml
-title Scenario 1 — Online reservation payment (UC-03)
+title Scenario 1 — Successful online payment (US-03-S1, UC-03)
 skinparam sequenceMessageAlign center
+hide footbox
 
 actor "User" as User
 participant "Frontend" as Frontend
@@ -10,99 +11,104 @@ participant "Payment Gateway" as Gateway
 
 autonumber
 
-activate User
+User -> Frontend: choose reserved book, click "Proceed to payment"
 activate Frontend
-
-User -> Frontend: choose reserved book, select delivery branch,\nclick "Proceed to payment"
-Frontend -> Backend: POST /api/v1/reservations/{reservation_id}/payment\n{deliveryService, branchOffice, paymentMethod: ONLINE_GATEWAY}
+Frontend -> Backend: POST /api/v1/reservations/{reservation_id}/payment\n{deliveryService, branchOffice, paymentMethod}
 activate Backend
-
 Backend -> Database: fetchReservation {reservation_id}
 activate Database
-Database --> Backend: {status: PENDING, expiresAt, rentalPrice, version}
+Database --> Backend: {status: PENDING, expires_at, rental_price, version}
 deactivate Database
 
 alt Reservation.status == PENDING and nowUTC < expires_at
-  Backend -> Database: createDelivery {service, branchOffice, cost, status: PENDING}
+  Backend -> Database: createDelivery {service, branch_office, cost, status: PENDING}
   activate Database
-  Database --> Backend: {deliveryId}
+  Database --> Backend: {delivery_id}
   deactivate Database
 
-  Backend -> Gateway: POST /api/v1/payments/sessions\n{amount, reservation_id, returnUrl}
+  Backend -> Gateway: POST /api/v1/payments/sessions\n{amount, reservation_id, return_url}
   activate Gateway
-  Gateway --> Backend: {paymentUrl, external_transaction_id}
+  Gateway --> Backend: {payment_url, external_transaction_id}
   deactivate Gateway
 
-  Backend -> Database: createPayment {reservation_id, amount,\nmethod: ONLINE_GATEWAY, status: PENDING, external_transaction_id, graceExpiresAt = expires_at + 5m UTC}
+  Backend -> Database: createPayment {reservation_id, amount,\nmethod: ONLINE_GATEWAY, status: PENDING,\nexternal_transaction_id, graceExpiresAt = expires_at + 5m UTC}
   activate Database
-  Database --> Backend: {paymentId}
+  Database --> Backend: {payment_id}
   deactivate Database
 
-  Backend --> Frontend: 200 OK {paymentUrl, orderNumber: reservation_id}
-  deactivate Backend
+  Backend --> Frontend: 200 OK {payment_url, order_number: reservation_id}
 
-  Frontend -> User: HTTP 302 redirect to paymentUrl
+  Frontend -> User: HTTP 302 redirect to payment_url
 
   User -> Gateway: enter card details and confirm payment
   activate Gateway
   Gateway -> Backend: webhook POST /api/v1/webhooks/payment\n{external_transaction_id, status}
-  activate Backend
-
   Backend -> Database: fetchPaymentAndReservation {external_transaction_id}
   activate Database
-  Database --> Backend: {paymentId, reservation_id, graceExpiresAt, version}
+  Database --> Backend: {payment_id, reservation_id, graceExpiresAt, version}
   deactivate Database
 
   alt Payment.status == AUTHORIZED
-    alt nowUTC <= graceExpiresAt
-      Backend -> Database: finalizeReservation {version, Payment ONLINE_GATEWAY/AUTHORIZED, Reservation PAID,\nReceipt {borrowed_at, due_date UTC}, copy status IN_USE}
+    alt nowUTC <= graceExpiresAt and version matches
+      Backend -> Database: finalizeReservation {version,\nPayment: AUTHORIZED,\nReservation: PAID,\nReceipt: {borrowed_at, due_date UTC},\nBookCopy: IN_USE}
       activate Database
-      Database --> Backend: {paymentId, receiptId}
+      Database --> Backend: {payment_id, receipt_id}
       deactivate Database
+
+      Backend -> Database: GET /api/v1/reservations/{reservation_id}
+      activate Database
+      Database --> Backend: {status: PAID, order_number, branch_office, version}
+      deactivate Database
+
+      Backend --> Frontend: 200 OK {status: PAID, order_number, branch_office}
+      activate Frontend
+      Frontend -> User: display "Payment successful — order #{order_number}, branch #{branch_office}"
+      deactivate Frontend
+
+      Backend --> Gateway: 200 OK
+
+      Gateway -> User: HTTP 302 redirect to /orders/{reservation_id}/result
+      deactivate Gateway
     else Grace period expired or version conflict
       Backend -> Gateway: POST /api/v1/payments/refund {external_transaction_id}
       activate Gateway
-      Gateway --> Backend: {refundStatus: REFUNDED}
+      Gateway --> Backend: {refund_status: REFUNDED}
       deactivate Gateway
 
-      Backend -> Database: markPaymentRefundedAndExpire {paymentId, version,\nPayment REFUNDED, Reservation EXPIRED, copy status AVAILABLE}
+      Backend -> Database: markPaymentRefundedAndExpire {payment_id, version,\nPayment: REFUNDED, Reservation: EXPIRED, BookCopy: AVAILABLE}
       activate Database
-      Database --> Backend: {rowsUpdated}
+      Database --> Backend: {rows_updated}
       deactivate Database
+
+      Backend --> Gateway: 200 OK
+
+      Gateway -> User: HTTP 302 redirect to /orders/{reservation_id}/result?error=grace_expired
+      deactivate Gateway
     end
   else Payment.status != AUTHORIZED
-    Backend -> Database: markPaymentFailed {paymentId, status: FAILED}
+    Backend -> Database: markPaymentFailed {payment_id, status: FAILED}
     activate Database
-    Database --> Backend: {rowsUpdated}
+    Database --> Backend: {rows_updated}
     deactivate Database
+
+    Backend --> Gateway: 200 OK
+
+    Gateway -> User: HTTP 302 redirect to /orders/{reservation_id}/result?error=payment_declined
+    deactivate Gateway
   end
-
-  Backend --> Gateway: 200 OK
-  deactivate Backend
-
-  Gateway -> User: HTTP 302 redirect to /orders/{reservation_id}/result
-  deactivate Gateway
-
-  Frontend -> Backend: GET /api/v1/reservations/{reservation_id}
-  activate Backend
-  Backend -> Database: fetchReservation {reservation_id}
-  activate Database
-  Database --> Backend: {status: PAID, orderNumber, branchOffice, version}
-  deactivate Database
-  Backend --> Frontend: 200 OK {status: PAID, orderNumber, branchOffice}
-  deactivate Backend
-
-  Frontend -> User: display "Payment successful — order #{reservation_id}, branch office"
 else Reservation expired or not PENDING
-  Backend -> Database: expireReservation {version, Reservation EXPIRED, copy status AVAILABLE}
+  Backend -> Database: expireReservation {version,\nReservation: EXPIRED, BookCopy: AVAILABLE}
   activate Database
-  Database --> Backend: {reservationExpired}
+  Database --> Backend: {reservation_expired}
   deactivate Database
+
   Backend --> Frontend: 410 Gone {error: Reservation expired}
-  deactivate Backend
+
   Frontend -> User: display "Payment failed — reservation has expired"
 end
 
+deactivate Backend
 deactivate Frontend
-deactivate User
+
+duplicate participants
 @enduml

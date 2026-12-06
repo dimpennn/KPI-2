@@ -1,0 +1,42 @@
+@startuml
+title Scenario 4 — Payment attempt after TTL expiry (US-03-S4, UC-03)
+skinparam sequenceMessageAlign center
+hide footbox
+
+actor "User" as User
+participant "Frontend" as Frontend
+participant "Backend" as Backend
+participant "Database" as Database
+
+autonumber
+
+User -> Frontend: choose reserved book, click "Proceed to payment"
+activate Frontend
+Frontend -> Backend: POST /api/v1/reservations/{reservation_id}/payment\n{deliveryService, branchOffice, paymentMethod}
+activate Backend
+Backend -> Database: fetchReservation {reservation_id}
+activate Database
+Database --> Backend: {status: PENDING, expires_at, version}
+deactivate Database
+
+break nowUTC >= expires_at (TTL expired)
+  Backend -> Database: expireReservation {version,\nReservation: EXPIRED, BookCopy: AVAILABLE}
+  activate Database
+  Database --> Backend: {reservation_expired}
+  deactivate Database
+
+  Backend --> Frontend: 410 Gone {error: Reservation expired — TTL exceeded}
+
+  Frontend -> User: display "Reservation expired — payment cannot be processed"
+end
+
+Backend -> Database: logPaymentAttemptSkipped {reservation_id, reason: TTL_expired}
+activate Database
+Database --> Backend: {logged}
+deactivate Database
+
+deactivate Backend
+deactivate Frontend
+
+duplicate participants
+@enduml
