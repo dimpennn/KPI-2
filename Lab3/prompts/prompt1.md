@@ -14,9 +14,9 @@
 >If there are any uncovered questions, then ask about them.
 
 ## Контекст
-- Файл: `Lab1/ERD.mmd`(commit: `d02d504f9e6104127b17240ecd6a7f8fc54bff01`)
-- Файли: `Lab2` (commit: `2e8e58f8a2c969e73e4aae6b021c82a107346993`)
-- Файл: `Lab3/spec.md` (commit: `241674d906b5594087b2025cc50373a579ebf1b9`)
+- Файл: `Lab1/ERD.mmd`(commit: `6d264af5e57db91bbdf4f144cf84f9784b86d2bd`)
+- Файли: `Lab2` (commit: `6e7b2353fd2dbee6a7aeb37903d568eebff93626`)
+- Файл: `Lab3/spec.md` (commit: `9098276f863c2bd664a4c2d122e1e7fa7c2c4c19`)
 
 ## Очікуваний результат
 - `scenario-1.puml`
@@ -28,7 +28,7 @@
 
 - **Статус**: Не прийнято
 
-- **Хеш коміту згенерованих артефактів**: `680a151296cec09456e075f9761ca33f9123e754`
+- **Хеш коміту згенерованих артефактів**: `86bdbddd060e3cf52bb02131de694ac3da5b32db`
 
 - **Згенеровані файли**:
 - `scenario-1.puml` створено

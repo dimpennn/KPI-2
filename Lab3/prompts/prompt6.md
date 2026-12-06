@@ -35,7 +35,7 @@
 ## Контекст
 - Файл: `Lab1/ERD.mmd` (commit: `563d5ee919d208ac8596f8873a0fcce13ccde830`)
 - Файли: `Lab2/gherkin.md`, `Lab2/tracing-matrix.md`, `Lab2/use-case-diagram.puml` (commit: `7541c38de1a8293b04ac8bbf6d14586b2577d34c`)
-- Файл: `Lab3/adr/0006-payment-grace-period.md` (commit: `a1884d808123f24514c75734fc472550b60a3fc7`)
+- Файл: `Lab3/adr/0006-payment-grace-period.md` (commit: `3fd50cddab89ba9f76e9f8bb4c72f649dc6c628f`)
 - Файл: `Lab3/spec.md` (commit: `b8f4703affef045efaf44467ae84509dd6d5dad8`)
 - Файли: `Lab3/scenario-1.puml`…`Lab3/scenario-4.puml` (ітерація 5, commit: `ac52a2f7fd2163e01360104349661e90cbb82a19`)
 

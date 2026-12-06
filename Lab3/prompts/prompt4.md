@@ -15,9 +15,9 @@
 >If there are any uncovered questions, then ask about them.
 
 ## Контекст
-- Файл: `Lab1/ERD.mmd`(commit: `d02d504f9e6104127b17240ecd6a7f8fc54bff01`)
-- Файл: `Lab3/spec.md` (commit: `241674d906b5594087b2025cc50373a579ebf1b9`)
-- Файл: `Lab3/adr/0006-payment-grace-period.md` (commit: `a1884d808123f24514c75734fc472550b60a3fc7`)
+- Файл: `Lab1/ERD.mmd`(commit: `6d264af5e57db91bbdf4f144cf84f9784b86d2bd`)
+- Файл: `Lab3/spec.md` (commit: `9098276f863c2bd664a4c2d122e1e7fa7c2c4c19`)
+- Файл: `Lab3/adr/0006-payment-grace-period.md` (commit: `3fd50cddab89ba9f76e9f8bb4c72f649dc6c628f`)
 
 ## Очікуваний результат
 - `scenario-1.puml`
