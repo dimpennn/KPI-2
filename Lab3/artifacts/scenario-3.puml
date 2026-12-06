@@ -1,7 +1,6 @@
 @startuml
 title Scenario 3 — User-initiated refund on cancellation (US-03-S3, UC-03)
 skinparam sequenceMessageAlign center
-hide footbox
 
 actor "User" as User
 participant "Frontend" as Frontend
@@ -15,12 +14,18 @@ User -> Frontend: open paid order, click "Cancel order before pickup"
 activate Frontend
 Frontend -> Backend: POST /api/v1/reservations/{reservation_id}/cancel
 activate Backend
+
 Backend -> Database: fetchReservationAndPayment {reservation_id}
 activate Database
-Database --> Backend: {Reservation: PAID, Payment: AUTHORIZED,\ncopy_id, version}
+Database --> Backend: {reservation_status: PAID, payment_status: AUTHORIZED,\nexternal_transaction_id, amount, copy_status, version}
 deactivate Database
 
-alt Reservation.status == PAID and Payment.status == AUTHORIZED
+alt Reservation.status == PAID and Payment.status == AUTHORIZED and BookCopy.status != IN_USE
+  note right of Backend
+    Manual ExtPayRefund cancellation before pickup;
+    distinct from adr-0006 late-webhook auto-refund
+  end note
+
   Backend -> Gateway: POST /api/v1/payments/refund\n{external_transaction_id, amount}
   activate Gateway
   Gateway --> Backend: {refund_status: REFUNDED, refund_transaction_id}
@@ -31,17 +36,13 @@ alt Reservation.status == PAID and Payment.status == AUTHORIZED
   Database --> Backend: {rows_updated}
   deactivate Database
 
-  Backend --> Frontend: 200 OK {refund_status: REFUNDED,\ncancellation_confirmed: true}
-
+  Backend --> Frontend: 200 OK {refund_status: REFUNDED, cancellation_confirmed: true}
   Frontend -> User: display "Cancellation confirmed — refund issued"
-else Reservation not paid or already expired
-  Backend --> Frontend: 400 Bad Request {error: Cannot cancel — reservation not paid or already expired}
-
+else Not paid, already picked up, or expired
+  Backend --> Frontend: 409 Conflict {error: Order cannot be cancelled for refund}
   Frontend -> User: display "Cancellation failed — order is not eligible for refund"
 end
 
 deactivate Backend
 deactivate Frontend
-
-duplicate participants
 @enduml

@@ -1,7 +1,6 @@
 @startuml
 title Scenario 2 — Payment authorization declined (US-03-S2, UC-03)
 skinparam sequenceMessageAlign center
-hide footbox
 
 actor "User" as User
 participant "Frontend" as Frontend
@@ -11,83 +10,83 @@ participant "Payment Gateway" as Gateway
 
 autonumber
 
-User -> Frontend: choose reserved book, click "Proceed to payment"
+User -> Frontend: choose reserved book, select delivery branch,\nclick "Proceed to payment"
 activate Frontend
-Frontend -> Backend: POST /api/v1/reservations/{reservation_id}/payment\n{deliveryService, branchOffice, paymentMethod}
+Frontend -> Backend: POST /api/v1/reservations/{reservation_id}/payment\n{deliveryService, branchOffice, paymentMethod: ONLINE_GATEWAY}
 activate Backend
+
 Backend -> Database: fetchReservation {reservation_id}
 activate Database
 Database --> Backend: {status: PENDING, expires_at, rental_price, version}
 deactivate Database
 
-alt Reservation.status == PENDING and nowUTC < expires_at
-  Backend -> Database: createDelivery {service, branch_office, cost, status: PENDING}
-  activate Database
-  Database --> Backend: {delivery_id}
-  deactivate Database
+Backend -> Database: createDelivery {service, branch_office, cost, status: PENDING}
+activate Database
+Database --> Backend: {delivery_id}
+deactivate Database
 
-  Backend -> Gateway: POST /api/v1/payments/sessions\n{amount, reservation_id, return_url}
-  activate Gateway
-  Gateway --> Backend: {payment_url, external_transaction_id}
-  deactivate Gateway
+Backend -> Gateway: POST /api/v1/payments/sessions\n{amount, reservation_id, return_url}
+activate Gateway
+Gateway --> Backend: {payment_url, external_transaction_id}
+deactivate Gateway
 
-  Backend -> Database: createPayment {reservation_id, amount,\nmethod: ONLINE_GATEWAY, status: PENDING,\nexternal_transaction_id,\ngraceExpiresAt = expires_at + 5m UTC}
-  activate Database
-  Database --> Backend: {payment_id}
-  deactivate Database
+Backend -> Database: createPayment {reservation_id, amount,\nmethod: ONLINE_GATEWAY, status: PENDING,\nexternal_transaction_id, graceExpiresAt = expires_at + 5m UTC}
+activate Database
+Database --> Backend: {payment_id}
+deactivate Database
 
-  Backend --> Frontend: 200 OK {payment_url, order_number: reservation_id}
-
-  Frontend -> User: HTTP 302 redirect to payment_url
-
-  User -> Gateway: enter card details and confirm payment
-  activate Gateway
-  Gateway -> Backend: webhook POST /api/v1/webhooks/payment\n{external_transaction_id, status: DECLINED}
-
-  Backend -> Database: fetchPaymentAndReservation {external_transaction_id}
-  activate Database
-  Database --> Backend: {payment_id, reservation_id, graceExpiresAt, version}
-  deactivate Database
-
-  alt Payment.status == AUTHORIZED
-    Backend -> Database: finalizeReservation {version,\nPayment: AUTHORIZED,\nReservation: PAID,\nReceipt: {borrowed_at, due_date UTC},\nBookCopy: IN_USE}
-    activate Database
-    Database --> Backend: {payment_id, receipt_id}
-    deactivate Database
-    Backend --> Gateway: 200 OK
-    deactivate Gateway
-    Gateway -> User: HTTP 302 redirect to /orders/{reservation_id}/result
-    deactivate Gateway
-  else Payment.status != AUTHORIZED
-    Backend -> Database: markPaymentFailed {payment_id, status: FAILED}
-    activate Database
-    Database --> Backend: {rows_updated}
-    deactivate Database
-
-    ' No Receipt is created
-    ' BookCopy stays out of IN_USE
-
-    Backend --> Gateway: 200 OK
-    deactivate Gateway
-
-    Gateway -> User: HTTP 302 redirect to /orders/{reservation_id}/result?error=payment_declined
-    deactivate Gateway
-
-    Frontend -> User: display "Payment declined — authorization failed"
-  end
-else Reservation expired or not PENDING
-  Backend -> Database: expireReservation {version,\nReservation: EXPIRED, BookCopy: AVAILABLE}
-  activate Database
-  Database --> Backend: {reservation_expired}
-  deactivate Database
-
-  Backend --> Frontend: 410 Gone {error: Reservation expired}
-
-  Frontend -> User: display "Payment failed — reservation has expired"
-end
-
+Backend --> Frontend: 200 OK {payment_url, order_number: reservation_id}
 deactivate Backend
+
+Frontend --> User: HTTP 302 redirect to payment_url
 deactivate Frontend
 
-duplicate participants
+User -> Gateway: enter card details and confirm payment
+activate Gateway
+Gateway -> Backend: webhook POST /api/v1/webhooks/payment\n{external_transaction_id, status: DECLINED}
+activate Backend
+
+Backend -> Database: fetchPaymentAndReservation {external_transaction_id}
+activate Database
+Database --> Backend: {payment_id, reservation_id, graceExpiresAt, version}
+deactivate Database
+
+alt Payment.status != AUTHORIZED
+  Backend -> Database: markPaymentFailed {payment_id, status: FAILED}
+  activate Database
+  Database --> Backend: {rows_updated}
+  deactivate Database
+
+  note right of Database
+    No Receipt is created;
+    BookCopy remains RESERVED (not IN_USE)
+  end note
+else Duplicate or already terminal webhook
+  Backend -> Database: logIgnoredWebhook {payment_id, status: DECLINED}
+  activate Database
+  Database --> Backend: {logged}
+  deactivate Database
+end
+
+Backend --> Gateway: 200 OK
+deactivate Backend
+
+Gateway --> User: HTTP 302 redirect to /orders/{reservation_id}/result?error=payment_declined
+deactivate Gateway
+
+User -> Frontend: open /orders/{reservation_id}/result?error=payment_declined
+activate Frontend
+Frontend -> Backend: GET /api/v1/reservations/{reservation_id}
+activate Backend
+
+Backend -> Database: fetchReservationAndLatestPayment {reservation_id}
+activate Database
+Database --> Backend: {reservation_status: PENDING, payment_status: FAILED, version}
+deactivate Database
+
+Backend --> Frontend: 200 OK {reservation_status: PENDING, payment_status: FAILED}
+deactivate Backend
+
+Frontend -> User: display "Payment declined — authorization failed"
+deactivate Frontend
 @enduml
