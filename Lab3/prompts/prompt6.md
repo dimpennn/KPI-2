@@ -48,15 +48,28 @@
 
 ## Аудит результатів
 
-- **Статус**: 
+- **Статус**: Прийнято
 
-- **Хеш коміту згенерованих артефактів**: ``
+- **Хеш коміту згенерованих артефактів**: `bf7279bcbc1059874b7553ec4dc01d553536eb5e`
 
 - **Згенеровані файли**:
-
+- `Lab3/scenario-1.puml` оновлено
+- `Lab3/scenario-2.puml` оновлено
+- `Lab3/scenario-3.puml` оновлено
+- `Lab3/scenario-4.puml` оновлено
+- `Lab3/scenario-1.png` оновлено
+- `Lab3/scenario-2.png` оновлено
+- `Lab3/scenario-3.png` оновлено
+- `Lab3/scenario-4.png` оновлено
 
 - **Огляд результатів**:
+    - У всіх чотирьох файлах прибрано `hide footbox` і неіснуючу команду `duplicate participants`, знято `activation bars` з `User`, видалено `UC-05` та касира
+    - Усі редіректи оформлено пунктирною стрілкою `-->`, а в кожній діаграмі є щонайменше один комбінований фрагмент (`alt`, `opt`, `break`).
+    - **`scenario-1.puml` (`US-03-S1`)**: `Payment` створюється зі статусом `PENDING` і `graceExpiresAt = expires_at + 5m UTC`, `Receipt` лишається без статусу (а лише з `borrowed_at` та `due_date UTC`), а повідомлення про успіх іде лише в гілці `Reservation.status == PAID`.
+    - **`scenario-2.puml` (`US-03-S2`)**: `Receipt` не створюється, `BookCopy` не переходить у `IN_USE`. Перевірка `nowUTC < expires_at`.
+    - **`scenario-3.puml` (`US-03-S3`)**: `Payment` переходить у `REFUNDED`, `Reservation` - у `CANCELLED`, `BookCopy` - у `AVAILABLE`.
+    - **`scenario-4.puml` (`US-03-S4`)**: смуга активації `Backend` охоплює `break` і закривається після `end`; `expireReservation` і `logPaymentAttemptSkipped` стоять усередині `break` до `410 Gone`, а після `end` показано продовження для валідного TTL.
 
-- **Необхідні зміни**: 
+- **Необхідні зміни**: Відсутні
 
-- **Висновок**:
+- **Висновок**: Синтаксичні, нотаційні й логічні зауваження ітерації 5 у `.puml` усунуто. Всі рендери правильні, читабельні, розгорнуті
