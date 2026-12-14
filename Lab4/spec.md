@@ -80,7 +80,7 @@
 ---
 
 ## Вимоги до діаграми (BPMN)
-1. **Форма та файли:** текстовий опис у стандарті **BPMN** (`Lab4/artifacts/process.bpmn`, створений у `bpmn.io` або `Camunda Modeler`) та його рендер (`Lab4/artifacts/process.png`).
+1. **Форма та файли:** текстовий опис у стандарті **BPMN** (`Lab4/artifacts/uc-03-bpmn.bpmn`, створений у `bpmn.io` або `Camunda Modeler`) та його рендер (`Lab4/artifacts/uc-03-bpmn.png`).
 2. **Структура учасників:**
    - 1 білий пул `DimPenShelf` із 4 горизонтальними лейнами: `Reader`, `Frontend`, `Backend`, `Database`.
    - 2 зовнішні пули («чорні скриньки» без внутрішніх елементів): `Payment Gateway` та `Delivery Service`.
