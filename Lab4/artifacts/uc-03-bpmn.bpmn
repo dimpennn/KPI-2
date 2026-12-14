@@ -1,0 +1,1016 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_DimPenShelf" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="5.20.0">
+  <collaboration id="Collaboration_DimPenShelf">
+    <participant id="Participant_DimPenShelf" name="DimPenShelf System" processRef="Process_DimPenShelf"/>
+    <participant id="Participant_PaymentGateway" name="Payment Gateway"/>
+    <participant id="Participant_DeliveryService" name="Delivery Service"/>
+    <messageFlow id="Flow_Msg_CreateSession" name="POST /payments/sessions" sourceRef="Task_Backend_CreatePaymentSession" targetRef="Participant_PaymentGateway"/>
+    <messageFlow id="Flow_Msg_Redirect" name="HTTP 302 payment_url" sourceRef="Task_Frontend_Redirect" targetRef="Participant_PaymentGateway"/>
+    <messageFlow id="Flow_Msg_3DS" name="3DS Auth &amp; Return URL" sourceRef="Participant_PaymentGateway" targetRef="Task_Reader_3DSecure"/>
+    <messageFlow id="Flow_Msg_Webhook" name="POST /webhooks/payment" sourceRef="Participant_PaymentGateway" targetRef="Catch_PaymentWebhook"/>
+    <messageFlow id="Flow_Msg_Refund" name="POST /payments/refund" sourceRef="Task_Backend_Refund" targetRef="Participant_PaymentGateway"/>
+    <messageFlow id="Flow_Msg_TTN" name="createWaybill" sourceRef="Task_Backend_GetTTN" targetRef="Participant_DeliveryService"/>
+    <messageFlow id="Flow_Msg_DeliveryStatus" name="deliveryStatusUpdated" sourceRef="Participant_DeliveryService" targetRef="Catch_DeliveryStatus"/>
+  </collaboration>
+  <process id="Process_DimPenShelf" isExecutable="false">
+    <laneSet id="LaneSet_DimPenShelf">
+      <lane id="Lane_Reader" name="Reader">
+        <flowNodeRef>StartEvent_1</flowNodeRef>
+        <flowNodeRef>Gateway_Merge_RetryForm</flowNodeRef>
+        <flowNodeRef>Task_Reader_FillForm</flowNodeRef>
+        <flowNodeRef>Task_Reader_3DSecure</flowNodeRef>
+        <flowNodeRef>Task_Reader_ReceiveParcel</flowNodeRef>
+        <flowNodeRef>Gateway_SuccessMerge</flowNodeRef>
+        <flowNodeRef>EndEvent_Success</flowNodeRef>
+      </lane>
+      <lane id="Lane_Frontend" name="Frontend">
+        <flowNodeRef>Task_Frontend_Validate</flowNodeRef>
+        <flowNodeRef>Gateway_Validation</flowNodeRef>
+        <flowNodeRef>Task_Frontend_HighlightErrors</flowNodeRef>
+        <flowNodeRef>Task_Frontend_BlockForm</flowNodeRef>
+        <flowNodeRef>EndEvent_ValidationFailed</flowNodeRef>
+        <flowNodeRef>Task_Frontend_RedirectLogin</flowNodeRef>
+        <flowNodeRef>EndEvent_Unauthorized</flowNodeRef>
+        <flowNodeRef>Task_Frontend_ShowExpired</flowNodeRef>
+        <flowNodeRef>EndEvent_ExpiredTTL</flowNodeRef>
+        <flowNodeRef>Task_Frontend_Redirect</flowNodeRef>
+        <flowNodeRef>Task_Frontend_ShowPending</flowNodeRef>
+        <flowNodeRef>Task_Frontend_ShowTimeout</flowNodeRef>
+        <flowNodeRef>EndEvent_Timeout</flowNodeRef>
+        <flowNodeRef>Task_Frontend_ShowPaymentError</flowNodeRef>
+        <flowNodeRef>EndEvent_PaymentDeclined</flowNodeRef>
+        <flowNodeRef>Task_Frontend_ShowRefunded</flowNodeRef>
+        <flowNodeRef>EndEvent_Refunded</flowNodeRef>
+        <flowNodeRef>Task_Frontend_ShowResult</flowNodeRef>
+        <flowNodeRef>Task_Frontend_ShowTracking</flowNodeRef>
+      </lane>
+      <lane id="Lane_Backend" name="Backend">
+        <flowNodeRef>Task_Backend_CheckAuth</flowNodeRef>
+        <flowNodeRef>Gateway_Auth</flowNodeRef>
+        <flowNodeRef>Task_Backend_CheckTTL</flowNodeRef>
+        <flowNodeRef>Gateway_TTL</flowNodeRef>
+        <flowNodeRef>Gateway_DeliveryChoice</flowNodeRef>
+        <flowNodeRef>Task_Backend_CalcDelivery</flowNodeRef>
+        <flowNodeRef>Gateway_DeliveryMerge</flowNodeRef>
+        <flowNodeRef>Task_Backend_CreatePaymentSession</flowNodeRef>
+        <flowNodeRef>Gateway_WaitWebhookOrTimer</flowNodeRef>
+        <flowNodeRef>Catch_GraceTimer</flowNodeRef>
+        <flowNodeRef>Catch_PaymentWebhook</flowNodeRef>
+        <flowNodeRef>Task_Backend_VerifyWebhook</flowNodeRef>
+        <flowNodeRef>Gateway_PaymentStatus</flowNodeRef>
+        <flowNodeRef>Gateway_GracePeriod</flowNodeRef>
+        <flowNodeRef>Task_Backend_Refund</flowNodeRef>
+        <flowNodeRef>Gateway_ParallelFork</flowNodeRef>
+        <flowNodeRef>Gateway_ParallelJoin</flowNodeRef>
+        <flowNodeRef>Gateway_DeliveryNeeded</flowNodeRef>
+        <flowNodeRef>Task_Backend_GetTTN</flowNodeRef>
+        <flowNodeRef>Catch_DeliveryStatus</flowNodeRef>
+      </lane>
+      <lane id="Lane_Database" name="Database">
+        <flowNodeRef>Task_DB_FetchReservation</flowNodeRef>
+        <flowNodeRef>Task_DB_ExpireTTL</flowNodeRef>
+        <flowNodeRef>Task_DB_CreateDelivery</flowNodeRef>
+        <flowNodeRef>Task_DB_CreatePayment</flowNodeRef>
+        <flowNodeRef>Task_DB_TimeoutExpire</flowNodeRef>
+        <flowNodeRef>Task_DB_MarkPaymentFailed</flowNodeRef>
+        <flowNodeRef>Task_DB_RefundAndExpire</flowNodeRef>
+        <flowNodeRef>Task_DB_Finalize</flowNodeRef>
+        <flowNodeRef>Task_DB_SaveTTN</flowNodeRef>
+        <flowNodeRef>Task_DB_UpdateDelivery</flowNodeRef>
+      </lane>
+    </laneSet>
+    <dataObject id="DataObject_Reservation"/>
+    <dataObjectReference id="DataObjectRef_Reservation" name="Reservation" dataObjectRef="DataObject_Reservation"/>
+    <dataObject id="DataObject_BookCopy"/>
+    <dataObjectReference id="DataObjectRef_BookCopy" name="BookCopy" dataObjectRef="DataObject_BookCopy"/>
+    <dataObject id="DataObject_Delivery"/>
+    <dataObjectReference id="DataObjectRef_Delivery" name="Delivery" dataObjectRef="DataObject_Delivery"/>
+    <dataObject id="DataObject_Payment"/>
+    <dataObjectReference id="DataObjectRef_Payment" name="Payment" dataObjectRef="DataObject_Payment"/>
+    <dataObject id="DataObject_Receipt"/>
+    <dataObjectReference id="DataObjectRef_Receipt" name="Receipt" dataObjectRef="DataObject_Receipt"/>
+    <startEvent id="StartEvent_1" name="Open Payment Form">
+      <outgoing>Flow_1</outgoing>
+    </startEvent>
+    <exclusiveGateway id="Gateway_Merge_RetryForm">
+      <incoming>Flow_1</incoming>
+      <incoming>Flow_RetryLoop</incoming>
+      <outgoing>Flow_1b</outgoing>
+    </exclusiveGateway>
+    <userTask id="Task_Reader_FillForm" name="Fill Payment &amp; Delivery Details">
+      <incoming>Flow_1b</incoming>
+      <outgoing>Flow_2</outgoing>
+    </userTask>
+    <manualTask id="Task_Reader_3DSecure" name="Enter Card &amp; Complete 3D Secure">
+      <incoming>Flow_To3DS</incoming>
+      <outgoing>Flow_From3DS</outgoing>
+    </manualTask>
+    <manualTask id="Task_Reader_ReceiveParcel" name="Receive Physical Parcel">
+      <incoming>Flow_TrackingToReceive</incoming>
+      <outgoing>Flow_ReceiveToMerge</outgoing>
+    </manualTask>
+    <exclusiveGateway id="Gateway_SuccessMerge">
+      <incoming>Flow_EndNoDelivery</incoming>
+      <incoming>Flow_ReceiveToMerge</incoming>
+      <outgoing>Flow_EndSuccess</outgoing>
+    </exclusiveGateway>
+    <endEvent id="EndEvent_Success" name="Rental Process Completed">
+      <incoming>Flow_EndSuccess</incoming>
+    </endEvent>
+    <serviceTask id="Task_Frontend_Validate" name="Client-Side Form Validation">
+      <incoming>Flow_2</incoming>
+      <outgoing>Flow_3</outgoing>
+    </serviceTask>
+    <exclusiveGateway id="Gateway_Validation" name="Valid &amp; Attempts &lt; 3?">
+      <incoming>Flow_3</incoming>
+      <outgoing>Flow_RetryHighlight</outgoing>
+      <outgoing>Flow_TooManyAttempts</outgoing>
+      <outgoing>Flow_ValidPass</outgoing>
+    </exclusiveGateway>
+    <serviceTask id="Task_Frontend_HighlightErrors" name="Highlight Field Errors">
+      <incoming>Flow_RetryHighlight</incoming>
+      <outgoing>Flow_RetryLoop</outgoing>
+    </serviceTask>
+    <serviceTask id="Task_Frontend_BlockForm" name="Block Form Submission">
+      <incoming>Flow_TooManyAttempts</incoming>
+      <outgoing>Flow_BlockEnd</outgoing>
+    </serviceTask>
+    <endEvent id="EndEvent_ValidationFailed" name="Form Blocked">
+      <incoming>Flow_BlockEnd</incoming>
+    </endEvent>
+    <serviceTask id="Task_Frontend_RedirectLogin" name="Redirect to /login (401)">
+      <incoming>Flow_AuthFail</incoming>
+      <outgoing>Flow_AuthFailEnd</outgoing>
+    </serviceTask>
+    <endEvent id="EndEvent_Unauthorized" name="Unauthorized">
+      <incoming>Flow_AuthFailEnd</incoming>
+    </endEvent>
+    <serviceTask id="Task_Frontend_ShowExpired" name="Show Expired Error (410)">
+      <incoming>Flow_ExpireNotifyUI</incoming>
+      <outgoing>Flow_ExpireEnd</outgoing>
+    </serviceTask>
+    <endEvent id="EndEvent_ExpiredTTL" name="Reservation Expired">
+      <incoming>Flow_ExpireEnd</incoming>
+    </endEvent>
+    <serviceTask id="Task_Frontend_Redirect" name="HTTP 302 Redirect to Gateway">
+      <incoming>Flow_ToRedirect</incoming>
+      <outgoing>Flow_To3DS</outgoing>
+    </serviceTask>
+    <serviceTask id="Task_Frontend_ShowPending" name="Show Awaiting Confirmation">
+      <incoming>Flow_From3DS</incoming>
+      <outgoing>Flow_ToEventGateway</outgoing>
+    </serviceTask>
+    <serviceTask id="Task_Frontend_ShowTimeout" name="Show Payment Timeout Error">
+      <incoming>Flow_TimerToUI</incoming>
+      <outgoing>Flow_TimerEnd</outgoing>
+    </serviceTask>
+    <endEvent id="EndEvent_Timeout" name="Payment Timed Out">
+      <incoming>Flow_TimerEnd</incoming>
+    </endEvent>
+    <serviceTask id="Task_Frontend_ShowPaymentError" name="Show Payment Declined Error">
+      <incoming>Flow_FailedToUI</incoming>
+      <outgoing>Flow_FailedEnd</outgoing>
+    </serviceTask>
+    <endEvent id="EndEvent_PaymentDeclined" name="Payment Declined">
+      <incoming>Flow_FailedEnd</incoming>
+    </endEvent>
+    <serviceTask id="Task_Frontend_ShowRefunded" name="Show Refund &amp; Cancel Notice">
+      <incoming>Flow_RefundToUI</incoming>
+      <outgoing>Flow_RefundEnd</outgoing>
+    </serviceTask>
+    <endEvent id="EndEvent_Refunded" name="Payment Refunded">
+      <incoming>Flow_RefundEnd</incoming>
+    </endEvent>
+    <serviceTask id="Task_Frontend_ShowResult" name="Display Order &amp; Receipt">
+      <incoming>Flow_ForkUI</incoming>
+      <outgoing>Flow_JoinUI</outgoing>
+    </serviceTask>
+    <serviceTask id="Task_Frontend_ShowTracking" name="Display Parcel Tracking">
+      <incoming>Flow_DBUpdateToUI</incoming>
+      <outgoing>Flow_TrackingToReceive</outgoing>
+    </serviceTask>
+    <serviceTask id="Task_Backend_CheckAuth" name="Verify User Session">
+      <incoming>Flow_ValidPass</incoming>
+      <outgoing>Flow_4</outgoing>
+    </serviceTask>
+    <exclusiveGateway id="Gateway_Auth" name="Authenticated?">
+      <incoming>Flow_4</incoming>
+      <outgoing>Flow_AuthFail</outgoing>
+      <outgoing>Flow_AuthPass</outgoing>
+    </exclusiveGateway>
+    <serviceTask id="Task_Backend_CheckTTL" name="Verify Reservation &amp; UTC TTL">
+      <incoming>Flow_AuthPass</incoming>
+      <outgoing>Flow_ToDBFetch</outgoing>
+    </serviceTask>
+    <exclusiveGateway id="Gateway_TTL" name="PENDING &amp; nowUTC &lt; expires_at?">
+      <incoming>Flow_FromDBFetch</incoming>
+      <outgoing>Flow_TTLExpired</outgoing>
+      <outgoing>Flow_TTLPass</outgoing>
+    </exclusiveGateway>
+    <exclusiveGateway id="Gateway_DeliveryChoice" name="Delivery Selected?">
+      <incoming>Flow_TTLPass</incoming>
+      <outgoing>Flow_DeliveryYes</outgoing>
+      <outgoing>Flow_DeliveryNo</outgoing>
+    </exclusiveGateway>
+    <serviceTask id="Task_Backend_CalcDelivery" name="Calculate Delivery Cost &amp; Term">
+      <incoming>Flow_DeliveryYes</incoming>
+      <outgoing>Flow_CalcToDB</outgoing>
+    </serviceTask>
+    <exclusiveGateway id="Gateway_DeliveryMerge">
+      <incoming>Flow_DBDeliveryToMerge</incoming>
+      <incoming>Flow_DeliveryNo</incoming>
+      <outgoing>Flow_ToCreateSession</outgoing>
+    </exclusiveGateway>
+    <serviceTask id="Task_Backend_CreatePaymentSession" name="Create Payment Session">
+      <incoming>Flow_ToCreateSession</incoming>
+      <outgoing>Flow_ToDBCreatePayment</outgoing>
+    </serviceTask>
+    <eventBasedGateway id="Gateway_WaitWebhookOrTimer" name="Await Webhook or Grace TTL">
+      <incoming>Flow_ToEventGateway</incoming>
+      <outgoing>Flow_EventWebhook</outgoing>
+      <outgoing>Flow_EventTimer</outgoing>
+    </eventBasedGateway>
+    <intermediateCatchEvent id="Catch_GraceTimer" name="graceExpiresAt Elapsed">
+      <incoming>Flow_EventTimer</incoming>
+      <outgoing>Flow_TimerToDB</outgoing>
+      <timerEventDefinition id="TimerDef_Catch_GraceTimer"/>
+    </intermediateCatchEvent>
+    <intermediateCatchEvent id="Catch_PaymentWebhook" name="Webhook Received">
+      <incoming>Flow_EventWebhook</incoming>
+      <outgoing>Flow_WebhookToVerify</outgoing>
+      <messageEventDefinition id="MsgDef_Catch_PaymentWebhook"/>
+    </intermediateCatchEvent>
+    <serviceTask id="Task_Backend_VerifyWebhook" name="Verify Signature &amp; Fetch Payment">
+      <incoming>Flow_WebhookToVerify</incoming>
+      <outgoing>Flow_VerifyToStatus</outgoing>
+    </serviceTask>
+    <exclusiveGateway id="Gateway_PaymentStatus" name="Payment AUTHORIZED?">
+      <incoming>Flow_VerifyToStatus</incoming>
+      <outgoing>Flow_PaymentAuthNo</outgoing>
+      <outgoing>Flow_PaymentAuthYes</outgoing>
+    </exclusiveGateway>
+    <exclusiveGateway id="Gateway_GracePeriod" name="nowUTC &lt;= graceExpiresAt &amp; Version OK?">
+      <incoming>Flow_PaymentAuthYes</incoming>
+      <outgoing>Flow_GraceFail</outgoing>
+      <outgoing>Flow_GracePass</outgoing>
+    </exclusiveGateway>
+    <serviceTask id="Task_Backend_Refund" name="Request Payment Refund">
+      <incoming>Flow_GraceFail</incoming>
+      <outgoing>Flow_RefundToDB</outgoing>
+    </serviceTask>
+    <parallelGateway id="Gateway_ParallelFork">
+      <incoming>Flow_GracePass</incoming>
+      <outgoing>Flow_ForkDB</outgoing>
+      <outgoing>Flow_ForkUI</outgoing>
+    </parallelGateway>
+    <parallelGateway id="Gateway_ParallelJoin">
+      <incoming>Flow_JoinDB</incoming>
+      <incoming>Flow_JoinUI</incoming>
+      <outgoing>Flow_AfterJoin</outgoing>
+    </parallelGateway>
+    <exclusiveGateway id="Gateway_DeliveryNeeded" name="Delivery Selected?">
+      <incoming>Flow_AfterJoin</incoming>
+      <outgoing>Flow_EndNoDelivery</outgoing>
+      <outgoing>Flow_DeliveryNeededYes</outgoing>
+    </exclusiveGateway>
+    <serviceTask id="Task_Backend_GetTTN" name="Request Waybill (TTN)">
+      <incoming>Flow_DeliveryNeededYes</incoming>
+      <outgoing>Flow_TTNToDB</outgoing>
+    </serviceTask>
+    <intermediateCatchEvent id="Catch_DeliveryStatus" name="Delivery Push Received">
+      <incoming>Flow_DBTTNToCatch</incoming>
+      <outgoing>Flow_DeliveryPushToDB</outgoing>
+      <messageEventDefinition id="MsgDef_Catch_DeliveryStatus"/>
+    </intermediateCatchEvent>
+    <serviceTask id="Task_DB_FetchReservation" name="Fetch Reservation &amp; Version">
+      <incoming>Flow_ToDBFetch</incoming>
+      <outgoing>Flow_FromDBFetch</outgoing>
+      <dataOutputAssociation id="Assoc_DataObjectRef_Reservation">
+        <targetRef>DataObjectRef_Reservation</targetRef>
+      </dataOutputAssociation>
+    </serviceTask>
+    <serviceTask id="Task_DB_ExpireTTL" name="Set EXPIRED &amp; Book AVAILABLE">
+      <incoming>Flow_TTLExpired</incoming>
+      <outgoing>Flow_ExpireNotifyUI</outgoing>
+      <dataOutputAssociation id="Assoc_DataObjectRef_BookCopy">
+        <targetRef>DataObjectRef_BookCopy</targetRef>
+      </dataOutputAssociation>
+    </serviceTask>
+    <serviceTask id="Task_DB_CreateDelivery" name="Save Delivery (PENDING)">
+      <incoming>Flow_CalcToDB</incoming>
+      <outgoing>Flow_DBDeliveryToMerge</outgoing>
+      <dataOutputAssociation id="Assoc_DataObjectRef_Delivery">
+        <targetRef>DataObjectRef_Delivery</targetRef>
+      </dataOutputAssociation>
+    </serviceTask>
+    <serviceTask id="Task_DB_CreatePayment" name="Save Payment (PENDING, Grace)">
+      <incoming>Flow_ToDBCreatePayment</incoming>
+      <outgoing>Flow_ToRedirect</outgoing>
+      <dataOutputAssociation id="Assoc_DataObjectRef_Payment">
+        <targetRef>DataObjectRef_Payment</targetRef>
+      </dataOutputAssociation>
+    </serviceTask>
+    <serviceTask id="Task_DB_TimeoutExpire" name="Set FAILED, EXPIRED, AVAILABLE">
+      <incoming>Flow_TimerToDB</incoming>
+      <outgoing>Flow_TimerToUI</outgoing>
+    </serviceTask>
+    <serviceTask id="Task_DB_MarkPaymentFailed" name="Set Payment = FAILED">
+      <incoming>Flow_PaymentAuthNo</incoming>
+      <outgoing>Flow_FailedToUI</outgoing>
+    </serviceTask>
+    <serviceTask id="Task_DB_RefundAndExpire" name="Set REFUNDED, EXPIRED, AVAILABLE">
+      <incoming>Flow_RefundToDB</incoming>
+      <outgoing>Flow_RefundToUI</outgoing>
+    </serviceTask>
+    <serviceTask id="Task_DB_Finalize" name="ACID Tx: Finalize Rental &amp; Receipt">
+      <incoming>Flow_ForkDB</incoming>
+      <outgoing>Flow_JoinDB</outgoing>
+      <dataOutputAssociation id="Assoc_DataObjectRef_Receipt">
+        <targetRef>DataObjectRef_Receipt</targetRef>
+      </dataOutputAssociation>
+    </serviceTask>
+    <serviceTask id="Task_DB_SaveTTN" name="Save Tracking Number">
+      <incoming>Flow_TTNToDB</incoming>
+      <outgoing>Flow_DBTTNToCatch</outgoing>
+    </serviceTask>
+    <serviceTask id="Task_DB_UpdateDelivery" name="Update Delivery Status">
+      <incoming>Flow_DeliveryPushToDB</incoming>
+      <outgoing>Flow_DBUpdateToUI</outgoing>
+    </serviceTask>
+    <sequenceFlow id="Flow_1" sourceRef="StartEvent_1" targetRef="Gateway_Merge_RetryForm"/>
+    <sequenceFlow id="Flow_1b" sourceRef="Gateway_Merge_RetryForm" targetRef="Task_Reader_FillForm"/>
+    <sequenceFlow id="Flow_2" sourceRef="Task_Reader_FillForm" targetRef="Task_Frontend_Validate"/>
+    <sequenceFlow id="Flow_3" sourceRef="Task_Frontend_Validate" targetRef="Gateway_Validation"/>
+    <sequenceFlow id="Flow_RetryHighlight" sourceRef="Gateway_Validation" targetRef="Task_Frontend_HighlightErrors" name="Invalid (&lt; 3)">
+      <conditionExpression xsi:type="tFormalExpression">attempts &lt; 3 and not valid</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="Flow_RetryLoop" sourceRef="Task_Frontend_HighlightErrors" targetRef="Gateway_Merge_RetryForm"/>
+    <sequenceFlow id="Flow_TooManyAttempts" sourceRef="Gateway_Validation" targetRef="Task_Frontend_BlockForm" name="Invalid (&gt;= 3)">
+      <conditionExpression xsi:type="tFormalExpression">attempts &gt;= 3 and not valid</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="Flow_BlockEnd" sourceRef="Task_Frontend_BlockForm" targetRef="EndEvent_ValidationFailed"/>
+    <sequenceFlow id="Flow_ValidPass" sourceRef="Gateway_Validation" targetRef="Task_Backend_CheckAuth" name="Valid">
+      <conditionExpression xsi:type="tFormalExpression">valid == true</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="Flow_4" sourceRef="Task_Backend_CheckAuth" targetRef="Gateway_Auth"/>
+    <sequenceFlow id="Flow_AuthFail" sourceRef="Gateway_Auth" targetRef="Task_Frontend_RedirectLogin" name="No (401)">
+      <conditionExpression xsi:type="tFormalExpression">not authenticated</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="Flow_AuthFailEnd" sourceRef="Task_Frontend_RedirectLogin" targetRef="EndEvent_Unauthorized"/>
+    <sequenceFlow id="Flow_AuthPass" sourceRef="Gateway_Auth" targetRef="Task_Backend_CheckTTL" name="Yes">
+      <conditionExpression xsi:type="tFormalExpression">authenticated == true</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="Flow_ToDBFetch" sourceRef="Task_Backend_CheckTTL" targetRef="Task_DB_FetchReservation"/>
+    <sequenceFlow id="Flow_FromDBFetch" sourceRef="Task_DB_FetchReservation" targetRef="Gateway_TTL"/>
+    <sequenceFlow id="Flow_TTLExpired" sourceRef="Gateway_TTL" targetRef="Task_DB_ExpireTTL" name="Expired">
+      <conditionExpression xsi:type="tFormalExpression">status != PENDING or nowUTC &gt;= expires_at</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="Flow_ExpireNotifyUI" sourceRef="Task_DB_ExpireTTL" targetRef="Task_Frontend_ShowExpired"/>
+    <sequenceFlow id="Flow_ExpireEnd" sourceRef="Task_Frontend_ShowExpired" targetRef="EndEvent_ExpiredTTL"/>
+    <sequenceFlow id="Flow_TTLPass" sourceRef="Gateway_TTL" targetRef="Gateway_DeliveryChoice" name="Valid TTL">
+      <conditionExpression xsi:type="tFormalExpression">status == PENDING and nowUTC &lt; expires_at</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="Flow_DeliveryYes" sourceRef="Gateway_DeliveryChoice" targetRef="Task_Backend_CalcDelivery" name="Yes">
+      <conditionExpression xsi:type="tFormalExpression">delivery == true</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="Flow_CalcToDB" sourceRef="Task_Backend_CalcDelivery" targetRef="Task_DB_CreateDelivery"/>
+    <sequenceFlow id="Flow_DBDeliveryToMerge" sourceRef="Task_DB_CreateDelivery" targetRef="Gateway_DeliveryMerge"/>
+    <sequenceFlow id="Flow_DeliveryNo" sourceRef="Gateway_DeliveryChoice" targetRef="Gateway_DeliveryMerge" name="No (Pickup)">
+      <conditionExpression xsi:type="tFormalExpression">delivery == false</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="Flow_ToCreateSession" sourceRef="Gateway_DeliveryMerge" targetRef="Task_Backend_CreatePaymentSession"/>
+    <sequenceFlow id="Flow_ToDBCreatePayment" sourceRef="Task_Backend_CreatePaymentSession" targetRef="Task_DB_CreatePayment"/>
+    <sequenceFlow id="Flow_ToRedirect" sourceRef="Task_DB_CreatePayment" targetRef="Task_Frontend_Redirect"/>
+    <sequenceFlow id="Flow_To3DS" sourceRef="Task_Frontend_Redirect" targetRef="Task_Reader_3DSecure"/>
+    <sequenceFlow id="Flow_From3DS" sourceRef="Task_Reader_3DSecure" targetRef="Task_Frontend_ShowPending"/>
+    <sequenceFlow id="Flow_ToEventGateway" sourceRef="Task_Frontend_ShowPending" targetRef="Gateway_WaitWebhookOrTimer"/>
+    <sequenceFlow id="Flow_EventWebhook" sourceRef="Gateway_WaitWebhookOrTimer" targetRef="Catch_PaymentWebhook"/>
+    <sequenceFlow id="Flow_EventTimer" sourceRef="Gateway_WaitWebhookOrTimer" targetRef="Catch_GraceTimer"/>
+    <sequenceFlow id="Flow_TimerToDB" sourceRef="Catch_GraceTimer" targetRef="Task_DB_TimeoutExpire"/>
+    <sequenceFlow id="Flow_TimerToUI" sourceRef="Task_DB_TimeoutExpire" targetRef="Task_Frontend_ShowTimeout"/>
+    <sequenceFlow id="Flow_TimerEnd" sourceRef="Task_Frontend_ShowTimeout" targetRef="EndEvent_Timeout"/>
+    <sequenceFlow id="Flow_WebhookToVerify" sourceRef="Catch_PaymentWebhook" targetRef="Task_Backend_VerifyWebhook"/>
+    <sequenceFlow id="Flow_VerifyToStatus" sourceRef="Task_Backend_VerifyWebhook" targetRef="Gateway_PaymentStatus"/>
+    <sequenceFlow id="Flow_PaymentAuthNo" sourceRef="Gateway_PaymentStatus" targetRef="Task_DB_MarkPaymentFailed" name="No (Declined)">
+      <conditionExpression xsi:type="tFormalExpression">status != AUTHORIZED</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="Flow_FailedToUI" sourceRef="Task_DB_MarkPaymentFailed" targetRef="Task_Frontend_ShowPaymentError"/>
+    <sequenceFlow id="Flow_FailedEnd" sourceRef="Task_Frontend_ShowPaymentError" targetRef="EndEvent_PaymentDeclined"/>
+    <sequenceFlow id="Flow_PaymentAuthYes" sourceRef="Gateway_PaymentStatus" targetRef="Gateway_GracePeriod" name="Yes">
+      <conditionExpression xsi:type="tFormalExpression">status == AUTHORIZED</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="Flow_GraceFail" sourceRef="Gateway_GracePeriod" targetRef="Task_Backend_Refund" name="Expired / Conflict">
+      <conditionExpression xsi:type="tFormalExpression">nowUTC &gt; graceExpiresAt or not versionMatches</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="Flow_RefundToDB" sourceRef="Task_Backend_Refund" targetRef="Task_DB_RefundAndExpire"/>
+    <sequenceFlow id="Flow_RefundToUI" sourceRef="Task_DB_RefundAndExpire" targetRef="Task_Frontend_ShowRefunded"/>
+    <sequenceFlow id="Flow_RefundEnd" sourceRef="Task_Frontend_ShowRefunded" targetRef="EndEvent_Refunded"/>
+    <sequenceFlow id="Flow_GracePass" sourceRef="Gateway_GracePeriod" targetRef="Gateway_ParallelFork" name="OK">
+      <conditionExpression xsi:type="tFormalExpression">nowUTC &lt;= graceExpiresAt and versionMatches</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="Flow_ForkDB" sourceRef="Gateway_ParallelFork" targetRef="Task_DB_Finalize"/>
+    <sequenceFlow id="Flow_ForkUI" sourceRef="Gateway_ParallelFork" targetRef="Task_Frontend_ShowResult"/>
+    <sequenceFlow id="Flow_JoinDB" sourceRef="Task_DB_Finalize" targetRef="Gateway_ParallelJoin"/>
+    <sequenceFlow id="Flow_JoinUI" sourceRef="Task_Frontend_ShowResult" targetRef="Gateway_ParallelJoin"/>
+    <sequenceFlow id="Flow_AfterJoin" sourceRef="Gateway_ParallelJoin" targetRef="Gateway_DeliveryNeeded"/>
+    <sequenceFlow id="Flow_EndNoDelivery" sourceRef="Gateway_DeliveryNeeded" targetRef="Gateway_SuccessMerge" name="No (Pickup)">
+      <conditionExpression xsi:type="tFormalExpression">delivery == false</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="Flow_DeliveryNeededYes" sourceRef="Gateway_DeliveryNeeded" targetRef="Task_Backend_GetTTN" name="Yes">
+      <conditionExpression xsi:type="tFormalExpression">delivery == true</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="Flow_TTNToDB" sourceRef="Task_Backend_GetTTN" targetRef="Task_DB_SaveTTN"/>
+    <sequenceFlow id="Flow_DBTTNToCatch" sourceRef="Task_DB_SaveTTN" targetRef="Catch_DeliveryStatus"/>
+    <sequenceFlow id="Flow_DeliveryPushToDB" sourceRef="Catch_DeliveryStatus" targetRef="Task_DB_UpdateDelivery"/>
+    <sequenceFlow id="Flow_DBUpdateToUI" sourceRef="Task_DB_UpdateDelivery" targetRef="Task_Frontend_ShowTracking"/>
+    <sequenceFlow id="Flow_TrackingToReceive" sourceRef="Task_Frontend_ShowTracking" targetRef="Task_Reader_ReceiveParcel"/>
+    <sequenceFlow id="Flow_ReceiveToMerge" sourceRef="Task_Reader_ReceiveParcel" targetRef="Gateway_SuccessMerge"/>
+    <sequenceFlow id="Flow_EndSuccess" sourceRef="Gateway_SuccessMerge" targetRef="EndEvent_Success"/>
+  </process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_DimPenShelf">
+    <bpmndi:BPMNPlane id="BPMNPlane_DimPenShelf" bpmnElement="Collaboration_DimPenShelf">
+      <bpmndi:BPMNShape id="Participant_DimPenShelf_di" bpmnElement="Participant_DimPenShelf" isHorizontal="true">
+        <dc:Bounds x="160" y="80" width="3380" height="1080"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Participant_PaymentGateway_di" bpmnElement="Participant_PaymentGateway" isHorizontal="true">
+        <dc:Bounds x="160" y="1190" width="3380" height="110"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Participant_DeliveryService_di" bpmnElement="Participant_DeliveryService" isHorizontal="true">
+        <dc:Bounds x="160" y="1330" width="3380" height="110"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Reader_di" bpmnElement="Lane_Reader" isHorizontal="true">
+        <dc:Bounds x="190" y="80" width="3350" height="230"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Frontend_di" bpmnElement="Lane_Frontend" isHorizontal="true">
+        <dc:Bounds x="190" y="310" width="3350" height="280"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Backend_di" bpmnElement="Lane_Backend" isHorizontal="true">
+        <dc:Bounds x="190" y="590" width="3350" height="310"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Database_di" bpmnElement="Lane_Database" isHorizontal="true">
+        <dc:Bounds x="190" y="900" width="3350" height="260"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="StartEvent_1_di" bpmnElement="StartEvent_1">
+        <dc:Bounds x="232" y="177" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Merge_RetryForm_di" bpmnElement="Gateway_Merge_RetryForm" isMarkerVisible="true">
+        <dc:Bounds x="315" y="170" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Reader_FillForm_di" bpmnElement="Task_Reader_FillForm">
+        <dc:Bounds x="405" y="157" width="110" height="76"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Reader_3DSecure_di" bpmnElement="Task_Reader_3DSecure">
+        <dc:Bounds x="1365" y="157" width="110" height="76"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Reader_ReceiveParcel_di" bpmnElement="Task_Reader_ReceiveParcel">
+        <dc:Bounds x="3105" y="157" width="110" height="76"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_SuccessMerge_di" bpmnElement="Gateway_SuccessMerge" isMarkerVisible="true">
+        <dc:Bounds x="3285" y="170" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Success_di" bpmnElement="EndEvent_Success">
+        <dc:Bounds x="3402" y="177" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Frontend_Validate_di" bpmnElement="Task_Frontend_Validate">
+        <dc:Bounds x="405" y="389" width="110" height="72"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Validation_di" bpmnElement="Gateway_Validation" isMarkerVisible="true">
+        <dc:Bounds x="585" y="400" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Frontend_HighlightErrors_di" bpmnElement="Task_Frontend_HighlightErrors">
+        <dc:Bounds x="555" y="319" width="110" height="52"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Frontend_BlockForm_di" bpmnElement="Task_Frontend_BlockForm">
+        <dc:Bounds x="705" y="391" width="110" height="68"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_ValidationFailed_di" bpmnElement="EndEvent_ValidationFailed">
+        <dc:Bounds x="847" y="407" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Frontend_RedirectLogin_di" bpmnElement="Task_Frontend_RedirectLogin">
+        <dc:Bounds x="810" y="499" width="110" height="62"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Unauthorized_di" bpmnElement="EndEvent_Unauthorized">
+        <dc:Bounds x="952" y="512" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Frontend_ShowExpired_di" bpmnElement="Task_Frontend_ShowExpired">
+        <dc:Bounds x="1065" y="499" width="110" height="62"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_ExpiredTTL_di" bpmnElement="EndEvent_ExpiredTTL">
+        <dc:Bounds x="1207" y="512" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Frontend_Redirect_di" bpmnElement="Task_Frontend_Redirect">
+        <dc:Bounds x="1365" y="389" width="110" height="72"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Frontend_ShowPending_di" bpmnElement="Task_Frontend_ShowPending">
+        <dc:Bounds x="1525" y="389" width="110" height="72"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Frontend_ShowTimeout_di" bpmnElement="Task_Frontend_ShowTimeout">
+        <dc:Bounds x="1785" y="499" width="110" height="62"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Timeout_di" bpmnElement="EndEvent_Timeout">
+        <dc:Bounds x="1927" y="512" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Frontend_ShowPaymentError_di" bpmnElement="Task_Frontend_ShowPaymentError">
+        <dc:Bounds x="2010" y="499" width="110" height="62"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_PaymentDeclined_di" bpmnElement="EndEvent_PaymentDeclined">
+        <dc:Bounds x="2152" y="512" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Frontend_ShowRefunded_di" bpmnElement="Task_Frontend_ShowRefunded">
+        <dc:Bounds x="2305" y="499" width="110" height="62"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Refunded_di" bpmnElement="EndEvent_Refunded">
+        <dc:Bounds x="2452" y="512" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Frontend_ShowResult_di" bpmnElement="Task_Frontend_ShowResult">
+        <dc:Bounds x="2595" y="389" width="110" height="72"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Frontend_ShowTracking_di" bpmnElement="Task_Frontend_ShowTracking">
+        <dc:Bounds x="3105" y="389" width="110" height="72"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Backend_CheckAuth_di" bpmnElement="Task_Backend_CheckAuth">
+        <dc:Bounds x="555" y="654" width="110" height="72"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Auth_di" bpmnElement="Gateway_Auth" isMarkerVisible="true">
+        <dc:Bounds x="725" y="665" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Backend_CheckTTL_di" bpmnElement="Task_Backend_CheckTTL">
+        <dc:Bounds x="825" y="654" width="110" height="72"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_TTL_di" bpmnElement="Gateway_TTL" isMarkerVisible="true">
+        <dc:Bounds x="995" y="665" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_DeliveryChoice_di" bpmnElement="Gateway_DeliveryChoice" isMarkerVisible="true">
+        <dc:Bounds x="1125" y="665" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Backend_CalcDelivery_di" bpmnElement="Task_Backend_CalcDelivery">
+        <dc:Bounds x="1225" y="611" width="110" height="68"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_DeliveryMerge_di" bpmnElement="Gateway_DeliveryMerge" isMarkerVisible="true">
+        <dc:Bounds x="1385" y="665" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Backend_CreatePaymentSession_di" bpmnElement="Task_Backend_CreatePaymentSession">
+        <dc:Bounds x="1485" y="654" width="110" height="72"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_WaitWebhookOrTimer_di" bpmnElement="Gateway_WaitWebhookOrTimer">
+        <dc:Bounds x="1675" y="665" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Catch_GraceTimer_di" bpmnElement="Catch_GraceTimer">
+        <dc:Bounds x="1682" y="807" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Catch_PaymentWebhook_di" bpmnElement="Catch_PaymentWebhook">
+        <dc:Bounds x="1822" y="672" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Backend_VerifyWebhook_di" bpmnElement="Task_Backend_VerifyWebhook">
+        <dc:Bounds x="1915" y="654" width="110" height="72"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_PaymentStatus_di" bpmnElement="Gateway_PaymentStatus" isMarkerVisible="true">
+        <dc:Bounds x="2085" y="665" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_GracePeriod_di" bpmnElement="Gateway_GracePeriod" isMarkerVisible="true">
+        <dc:Bounds x="2225" y="665" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Backend_Refund_di" bpmnElement="Task_Backend_Refund">
+        <dc:Bounds x="2335" y="611" width="110" height="68"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_ParallelFork_di" bpmnElement="Gateway_ParallelFork">
+        <dc:Bounds x="2495" y="665" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_ParallelJoin_di" bpmnElement="Gateway_ParallelJoin">
+        <dc:Bounds x="2745" y="665" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_DeliveryNeeded_di" bpmnElement="Gateway_DeliveryNeeded" isMarkerVisible="true">
+        <dc:Bounds x="2855" y="665" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Backend_GetTTN_di" bpmnElement="Task_Backend_GetTTN">
+        <dc:Bounds x="2945" y="654" width="110" height="72"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Catch_DeliveryStatus_di" bpmnElement="Catch_DeliveryStatus">
+        <dc:Bounds x="3142" y="672" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_DB_FetchReservation_di" bpmnElement="Task_DB_FetchReservation">
+        <dc:Bounds x="825" y="939" width="110" height="72"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_DB_ExpireTTL_di" bpmnElement="Task_DB_ExpireTTL">
+        <dc:Bounds x="985" y="939" width="110" height="72"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_DB_CreateDelivery_di" bpmnElement="Task_DB_CreateDelivery">
+        <dc:Bounds x="1225" y="939" width="110" height="72"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_DB_CreatePayment_di" bpmnElement="Task_DB_CreatePayment">
+        <dc:Bounds x="1485" y="939" width="110" height="72"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_DB_TimeoutExpire_di" bpmnElement="Task_DB_TimeoutExpire">
+        <dc:Bounds x="1785" y="939" width="110" height="72"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_DB_MarkPaymentFailed_di" bpmnElement="Task_DB_MarkPaymentFailed">
+        <dc:Bounds x="2055" y="939" width="110" height="72"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_DB_RefundAndExpire_di" bpmnElement="Task_DB_RefundAndExpire">
+        <dc:Bounds x="2335" y="939" width="110" height="72"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_DB_Finalize_di" bpmnElement="Task_DB_Finalize">
+        <dc:Bounds x="2595" y="939" width="110" height="72"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_DB_SaveTTN_di" bpmnElement="Task_DB_SaveTTN">
+        <dc:Bounds x="2945" y="939" width="110" height="72"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_DB_UpdateDelivery_di" bpmnElement="Task_DB_UpdateDelivery">
+        <dc:Bounds x="3105" y="939" width="110" height="72"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataObjectRef_Reservation_di" bpmnElement="DataObjectRef_Reservation">
+        <dc:Bounds x="862" y="1070" width="36" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Assoc_DataObjectRef_Reservation_di" bpmnElement="Assoc_DataObjectRef_Reservation">
+        <di:waypoint x="880" y="1011"/>
+        <di:waypoint x="880" y="1070"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="DataObjectRef_BookCopy_di" bpmnElement="DataObjectRef_BookCopy">
+        <dc:Bounds x="1022" y="1070" width="36" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Assoc_DataObjectRef_BookCopy_di" bpmnElement="Assoc_DataObjectRef_BookCopy">
+        <di:waypoint x="1040" y="1011"/>
+        <di:waypoint x="1040" y="1070"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="DataObjectRef_Delivery_di" bpmnElement="DataObjectRef_Delivery">
+        <dc:Bounds x="1262" y="1070" width="36" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Assoc_DataObjectRef_Delivery_di" bpmnElement="Assoc_DataObjectRef_Delivery">
+        <di:waypoint x="1280" y="1011"/>
+        <di:waypoint x="1280" y="1070"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="DataObjectRef_Payment_di" bpmnElement="DataObjectRef_Payment">
+        <dc:Bounds x="1522" y="1070" width="36" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Assoc_DataObjectRef_Payment_di" bpmnElement="Assoc_DataObjectRef_Payment">
+        <di:waypoint x="1540" y="1011"/>
+        <di:waypoint x="1540" y="1070"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="DataObjectRef_Receipt_di" bpmnElement="DataObjectRef_Receipt">
+        <dc:Bounds x="2632" y="1070" width="36" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Assoc_DataObjectRef_Receipt_di" bpmnElement="Assoc_DataObjectRef_Receipt">
+        <di:waypoint x="2650" y="1011"/>
+        <di:waypoint x="2650" y="1070"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="268" y="195"/>
+        <di:waypoint x="315" y="195"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_1b_di" bpmnElement="Flow_1b">
+        <di:waypoint x="365" y="195"/>
+        <di:waypoint x="405" y="195"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="460" y="233"/>
+        <di:waypoint x="460" y="389"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="515" y="425"/>
+        <di:waypoint x="585" y="425"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_RetryHighlight_di" bpmnElement="Flow_RetryHighlight">
+        <di:waypoint x="610" y="400"/>
+        <di:waypoint x="610" y="371"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="618" y="382" width="90" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_RetryLoop_di" bpmnElement="Flow_RetryLoop">
+        <di:waypoint x="555" y="345"/>
+        <di:waypoint x="340" y="345"/>
+        <di:waypoint x="340" y="220"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_TooManyAttempts_di" bpmnElement="Flow_TooManyAttempts">
+        <di:waypoint x="635" y="425"/>
+        <di:waypoint x="705" y="425"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="642" y="408" width="90" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_BlockEnd_di" bpmnElement="Flow_BlockEnd">
+        <di:waypoint x="815" y="425"/>
+        <di:waypoint x="847" y="425"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ValidPass_di" bpmnElement="Flow_ValidPass">
+        <di:waypoint x="610" y="450"/>
+        <di:waypoint x="610" y="654"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="618" y="465" width="90" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="665" y="690"/>
+        <di:waypoint x="725" y="690"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_AuthFail_di" bpmnElement="Flow_AuthFail">
+        <di:waypoint x="750" y="665"/>
+        <di:waypoint x="750" y="530"/>
+        <di:waypoint x="810" y="530"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="756" y="620" width="90" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_AuthFailEnd_di" bpmnElement="Flow_AuthFailEnd">
+        <di:waypoint x="920" y="530"/>
+        <di:waypoint x="952" y="530"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_AuthPass_di" bpmnElement="Flow_AuthPass">
+        <di:waypoint x="775" y="690"/>
+        <di:waypoint x="825" y="690"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="782" y="672" width="90" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ToDBFetch_di" bpmnElement="Flow_ToDBFetch">
+        <di:waypoint x="880" y="726"/>
+        <di:waypoint x="880" y="939"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_FromDBFetch_di" bpmnElement="Flow_FromDBFetch">
+        <di:waypoint x="935" y="975"/>
+        <di:waypoint x="960" y="975"/>
+        <di:waypoint x="960" y="690"/>
+        <di:waypoint x="995" y="690"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_TTLExpired_di" bpmnElement="Flow_TTLExpired">
+        <di:waypoint x="1035" y="715"/>
+        <di:waypoint x="1035" y="939"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1042" y="755" width="90" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ExpireNotifyUI_di" bpmnElement="Flow_ExpireNotifyUI">
+        <di:waypoint x="1075" y="939"/>
+        <di:waypoint x="1075" y="920"/>
+        <di:waypoint x="1110" y="920"/>
+        <di:waypoint x="1110" y="561"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ExpireEnd_di" bpmnElement="Flow_ExpireEnd">
+        <di:waypoint x="1175" y="530"/>
+        <di:waypoint x="1207" y="530"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_TTLPass_di" bpmnElement="Flow_TTLPass">
+        <di:waypoint x="1045" y="690"/>
+        <di:waypoint x="1125" y="690"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1052" y="672" width="90" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DeliveryYes_di" bpmnElement="Flow_DeliveryYes">
+        <di:waypoint x="1150" y="665"/>
+        <di:waypoint x="1150" y="645"/>
+        <di:waypoint x="1225" y="645"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1160" y="628" width="90" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_CalcToDB_di" bpmnElement="Flow_CalcToDB">
+        <di:waypoint x="1280" y="679"/>
+        <di:waypoint x="1280" y="939"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DBDeliveryToMerge_di" bpmnElement="Flow_DBDeliveryToMerge">
+        <di:waypoint x="1335" y="975"/>
+        <di:waypoint x="1410" y="975"/>
+        <di:waypoint x="1410" y="715"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DeliveryNo_di" bpmnElement="Flow_DeliveryNo">
+        <di:waypoint x="1175" y="690"/>
+        <di:waypoint x="1385" y="690"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1245" y="705" width="90" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ToCreateSession_di" bpmnElement="Flow_ToCreateSession">
+        <di:waypoint x="1435" y="690"/>
+        <di:waypoint x="1485" y="690"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ToDBCreatePayment_di" bpmnElement="Flow_ToDBCreatePayment">
+        <di:waypoint x="1540" y="726"/>
+        <di:waypoint x="1540" y="939"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ToRedirect_di" bpmnElement="Flow_ToRedirect">
+        <di:waypoint x="1485" y="975"/>
+        <di:waypoint x="1465" y="975"/>
+        <di:waypoint x="1465" y="461"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_To3DS_di" bpmnElement="Flow_To3DS">
+        <di:waypoint x="1420" y="389"/>
+        <di:waypoint x="1420" y="233"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_From3DS_di" bpmnElement="Flow_From3DS">
+        <di:waypoint x="1475" y="195"/>
+        <di:waypoint x="1580" y="195"/>
+        <di:waypoint x="1580" y="389"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ToEventGateway_di" bpmnElement="Flow_ToEventGateway">
+        <di:waypoint x="1635" y="425"/>
+        <di:waypoint x="1700" y="425"/>
+        <di:waypoint x="1700" y="665"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_EventWebhook_di" bpmnElement="Flow_EventWebhook">
+        <di:waypoint x="1725" y="690"/>
+        <di:waypoint x="1822" y="690"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_EventTimer_di" bpmnElement="Flow_EventTimer">
+        <di:waypoint x="1700" y="715"/>
+        <di:waypoint x="1700" y="807"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_TimerToDB_di" bpmnElement="Flow_TimerToDB">
+        <di:waypoint x="1718" y="825"/>
+        <di:waypoint x="1840" y="825"/>
+        <di:waypoint x="1840" y="939"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_TimerToUI_di" bpmnElement="Flow_TimerToUI">
+        <di:waypoint x="1785" y="975"/>
+        <di:waypoint x="1765" y="975"/>
+        <di:waypoint x="1765" y="530"/>
+        <di:waypoint x="1785" y="530"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_TimerEnd_di" bpmnElement="Flow_TimerEnd">
+        <di:waypoint x="1895" y="530"/>
+        <di:waypoint x="1927" y="530"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_WebhookToVerify_di" bpmnElement="Flow_WebhookToVerify">
+        <di:waypoint x="1858" y="690"/>
+        <di:waypoint x="1915" y="690"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_VerifyToStatus_di" bpmnElement="Flow_VerifyToStatus">
+        <di:waypoint x="2025" y="690"/>
+        <di:waypoint x="2085" y="690"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_PaymentAuthNo_di" bpmnElement="Flow_PaymentAuthNo">
+        <di:waypoint x="2110" y="715"/>
+        <di:waypoint x="2110" y="939"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2118" y="755" width="90" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_FailedToUI_di" bpmnElement="Flow_FailedToUI">
+        <di:waypoint x="2055" y="975"/>
+        <di:waypoint x="2040" y="975"/>
+        <di:waypoint x="2040" y="561"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_FailedEnd_di" bpmnElement="Flow_FailedEnd">
+        <di:waypoint x="2120" y="530"/>
+        <di:waypoint x="2152" y="530"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_PaymentAuthYes_di" bpmnElement="Flow_PaymentAuthYes">
+        <di:waypoint x="2135" y="690"/>
+        <di:waypoint x="2225" y="690"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2145" y="672" width="90" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_GraceFail_di" bpmnElement="Flow_GraceFail">
+        <di:waypoint x="2250" y="665"/>
+        <di:waypoint x="2250" y="645"/>
+        <di:waypoint x="2335" y="645"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2258" y="622" width="90" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_RefundToDB_di" bpmnElement="Flow_RefundToDB">
+        <di:waypoint x="2390" y="679"/>
+        <di:waypoint x="2390" y="939"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_RefundToUI_di" bpmnElement="Flow_RefundToUI">
+        <di:waypoint x="2335" y="975"/>
+        <di:waypoint x="2315" y="975"/>
+        <di:waypoint x="2315" y="530"/>
+        <di:waypoint x="2305" y="530"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_RefundEnd_di" bpmnElement="Flow_RefundEnd">
+        <di:waypoint x="2415" y="530"/>
+        <di:waypoint x="2452" y="530"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_GracePass_di" bpmnElement="Flow_GracePass">
+        <di:waypoint x="2275" y="690"/>
+        <di:waypoint x="2495" y="690"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2340" y="705" width="90" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ForkDB_di" bpmnElement="Flow_ForkDB">
+        <di:waypoint x="2520" y="715"/>
+        <di:waypoint x="2520" y="975"/>
+        <di:waypoint x="2595" y="975"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ForkUI_di" bpmnElement="Flow_ForkUI">
+        <di:waypoint x="2520" y="665"/>
+        <di:waypoint x="2520" y="425"/>
+        <di:waypoint x="2595" y="425"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_JoinDB_di" bpmnElement="Flow_JoinDB">
+        <di:waypoint x="2705" y="975"/>
+        <di:waypoint x="2770" y="975"/>
+        <di:waypoint x="2770" y="715"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_JoinUI_di" bpmnElement="Flow_JoinUI">
+        <di:waypoint x="2705" y="425"/>
+        <di:waypoint x="2770" y="425"/>
+        <di:waypoint x="2770" y="665"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_AfterJoin_di" bpmnElement="Flow_AfterJoin">
+        <di:waypoint x="2795" y="690"/>
+        <di:waypoint x="2855" y="690"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_EndNoDelivery_di" bpmnElement="Flow_EndNoDelivery">
+        <di:waypoint x="2880" y="665"/>
+        <di:waypoint x="2880" y="135"/>
+        <di:waypoint x="3310" y="135"/>
+        <di:waypoint x="3310" y="170"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2888" y="620" width="90" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DeliveryNeededYes_di" bpmnElement="Flow_DeliveryNeededYes">
+        <di:waypoint x="2905" y="690"/>
+        <di:waypoint x="2945" y="690"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2912" y="672" width="90" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_TTNToDB_di" bpmnElement="Flow_TTNToDB">
+        <di:waypoint x="3000" y="726"/>
+        <di:waypoint x="3000" y="939"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DBTTNToCatch_di" bpmnElement="Flow_DBTTNToCatch">
+        <di:waypoint x="3055" y="975"/>
+        <di:waypoint x="3085" y="975"/>
+        <di:waypoint x="3085" y="690"/>
+        <di:waypoint x="3142" y="690"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DeliveryPushToDB_di" bpmnElement="Flow_DeliveryPushToDB">
+        <di:waypoint x="3160" y="708"/>
+        <di:waypoint x="3160" y="939"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DBUpdateToUI_di" bpmnElement="Flow_DBUpdateToUI">
+        <di:waypoint x="3215" y="975"/>
+        <di:waypoint x="3245" y="975"/>
+        <di:waypoint x="3245" y="425"/>
+        <di:waypoint x="3215" y="425"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_TrackingToReceive_di" bpmnElement="Flow_TrackingToReceive">
+        <di:waypoint x="3160" y="389"/>
+        <di:waypoint x="3160" y="233"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ReceiveToMerge_di" bpmnElement="Flow_ReceiveToMerge">
+        <di:waypoint x="3215" y="195"/>
+        <di:waypoint x="3285" y="195"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_EndSuccess_di" bpmnElement="Flow_EndSuccess">
+        <di:waypoint x="3335" y="195"/>
+        <di:waypoint x="3402" y="195"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Msg_CreateSession_di" bpmnElement="Flow_Msg_CreateSession">
+        <di:waypoint x="1565" y="726"/>
+        <di:waypoint x="1565" y="1190"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1572" y="1168" width="130" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Msg_Redirect_di" bpmnElement="Flow_Msg_Redirect">
+        <di:waypoint x="1390" y="461"/>
+        <di:waypoint x="1390" y="1190"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1305" y="1168" width="130" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Msg_3DS_di" bpmnElement="Flow_Msg_3DS">
+        <di:waypoint x="1445" y="1190"/>
+        <di:waypoint x="1445" y="233"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1452" y="1168" width="130" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Msg_Webhook_di" bpmnElement="Flow_Msg_Webhook">
+        <di:waypoint x="1840" y="1190"/>
+        <di:waypoint x="1840" y="708"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1848" y="1168" width="130" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Msg_Refund_di" bpmnElement="Flow_Msg_Refund">
+        <di:waypoint x="2425" y="679"/>
+        <di:waypoint x="2425" y="1190"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2432" y="1168" width="130" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Msg_TTN_di" bpmnElement="Flow_Msg_TTN">
+        <di:waypoint x="3030" y="726"/>
+        <di:waypoint x="3030" y="1330"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3038" y="1310" width="130" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Msg_DeliveryStatus_di" bpmnElement="Flow_Msg_DeliveryStatus">
+        <di:waypoint x="3180" y="1330"/>
+        <di:waypoint x="3180" y="702"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3188" y="1310" width="130" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</definitions>
