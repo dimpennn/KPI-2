@@ -49,22 +49,28 @@
 - Файл: `Lab5/artifacts/component-diagram.puml` (commit: `3e1c960eb3508a9a0e1ed7788adc44fce1e61227`)
 
 ## Очікуваний результат
-- `Lab5/artifacts/component-diagram.puml`
-- `Lab5/artifacts/component-diagram.png`
+- `Lab5/artifacts/component-diagram.puml` оновлено
+- `Lab5/artifacts/component-diagram.png` оновлено
 
 ## Аудит результатів
 
-- **Статус**: 
+- **Статус**: Не прийнято
 
-- **Хеш коміту згенерованих артефактів**: 
+- **Хеш коміту згенерованих артефактів**: `8b95008e986dc45f4eda3c77423bc1080928371b`
 
 - **Згенеровані файли**:
-- 
+- `Lab5/artifacts/component-diagram.puml`
+- `Lab5/artifacts/component-diagram.png`
 
 - **Огляд результатів**:
-  - 
+  - Зв'язки й нотація коректні - порти, `lollipop`/`socket`, внутрішні залежності, актори та межа `DimPenShelf` тепер відображаються правильно, і відповідають спеку.
+  - Помилки в коментарях. `<= 50 000 UAH` і `graceExpiresAt +5m (ADR-0006)` знаходяться біля `Payment Gateway`, а мали б бути поруч з `PaymentService`, коментар біля `Delivery Service` (біля правого краю рендера).
+  - Троши змістилось розташування елементів `Data Access Layer` опинився праворуч від `Services`, а не під ним, і `Web UI` з'їхав убік - схема вийшла заширокою.
+  - Стрілки, що сходяться до `Data Access Layer`, ідуть занадто близько одна до одної, і ще частина ліній проходить крізь підписи.
 
 - **Необхідні зміни**:
-  - 
+  - Перенести `<= 50 000 UAH` і `graceExpiresAt +5m (ADR-0006)` у нотатку `PaymentService` і перемістити нотатку `Delivery Service`, щоб її не обрізало.
+  - Вирівняти шари вертикально (`Web UI` -> `REST API` -> `Services` -> `Data Access Layer` -> `DimPenShelf DB`).
+  - Збільшити відстань між лініями (переважно біля входу в `Data Access Layer`) і відсунути зв'язки від підписів.
 
-- **Висновок**:
+- **Висновок**: Логіка й зв'язки правильні, але потрібен ще промпт чисто косметичний, щоб виправити рендер.
