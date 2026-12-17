@@ -1,0 +1,132 @@
+@startuml
+skinparam componentStyle uml2
+skinparam monochrome true
+skinparam shadowing false
+top to bottom direction
+
+' ============================================================
+' DimPenShelf Component Diagram
+' ============================================================
+
+' Actors
+actor Reader
+actor Author <<Reader>>
+Author -|> Reader
+
+' ============================================================
+' External Systems (<<external>>)
+' ============================================================
+package "External Systems" {
+    component "Payment Gateway" as PaymentGateway <<external>>
+    component "Delivery Service" as ExtDeliveryService <<external>>
+}
+
+' ============================================================
+' DimPenShelf Boundary
+' ============================================================
+rectangle "DimPenShelf" {
+    rectangle "Web UI" as WebUIBox {
+        component "Web UI" as WebUI
+    }
+    rectangle "DimPenShelf Backend" as Backend {
+        component "REST API" as RestApi
+        package "Services" as ServicesPkg {
+            component "AuthService" as AuthService
+            component "CatalogService" as CatalogService
+            component "ReservationService" as ReservationService
+            component "PaymentService" as PaymentService
+            component "DeliveryService" as DeliveryService <<internal>>
+            component "ReviewService" as ReviewService
+            component "SystemClock" as SystemClock
+        }
+        rectangle "Data Access Layer" as DAL {
+            component "User" as UserEntity
+            component "Book" as BookEntity
+            component "BookCopy" as BookCopyEntity
+            component "Reservation" as ReservationEntity
+            component "Delivery" as DeliveryEntity
+            component "Payment" as PaymentEntity
+            component "Receipt" as ReceiptEntity
+            component "Review" as ReviewEntity
+        }
+    }
+    rectangle "DimPenShelf DB" as DBBox {
+        component "DimPenShelf DB" as DimPenShelfDB
+    }
+}
+
+' ============================================================
+' Boundary Ports (lollipop/socket style)
+' ============================================================
+rectangle "REST API" as RestApiBoundary <<boundary>> {
+    component "HTTP in" as HTTPIn <<socket>>
+    component "payment webhook in" as PaymentWebhookIn <<socket>>
+    component "delivery webhook in" as DeliveryWebhookIn <<socket>>
+}
+rectangle "Services" as ServicesBoundary <<boundary>> {
+    component "PSP out" as PSPOut <<socket>>
+    component "Delivery out" as DeliveryOut <<socket>>
+    component "SQL out" as SQLOut <<socket>>
+}
+
+' ============================================================
+' Provided/Required Interfaces (dashed dependencies ..>)
+' ============================================================
+' Web UI interfaces
+RestApi ..> WebUI : <<requires>> IRestApi
+PaymentGateway ..> WebUI : <<requires>> IPaymentPage
+
+' Payment Gateway interfaces
+PaymentGateway ..> RestApi : <<requires>> IPaymentWebhook
+ExtDeliveryService ..> RestApi : <<requires>> IDeliveryWebhook
+
+' Internal DimPenShelf interfaces
+PaymentService ..> PaymentGateway : <<requires>> IPaymentsApi
+DeliveryService ..> ExtDeliveryService : <<requires>> IDeliveryApi
+
+' Data Access Layer
+DAL ..> DimPenShelfDB : <<requires>> ISqlDriver
+
+' Domain services require IClock from SystemClock
+AuthService ..> SystemClock : <<requires>> IClock
+CatalogService ..> SystemClock : <<requires>> IClock
+ReservationService ..> SystemClock : <<requires>> IClock
+PaymentService ..> SystemClock : <<requires>> IClock
+DeliveryService ..> SystemClock : <<requires>> IClock
+ReviewService ..> SystemClock : <<requires>> IClock
+
+' ============================================================
+' Internal Dashed Dependencies (..>) - no cycles, no arrows to package borders
+' ============================================================
+RestApi ..> AuthService : provides session/role checks
+RestApi ..> CatalogService : provides book/catalog operations
+RestApi ..> ReservationService : provides reservation operations
+RestApi ..> PaymentService : provides payment operations
+RestApi ..> DeliveryService : provides delivery operations
+RestApi ..> ReviewService : provides review operations
+
+AuthService ..> DAL : uses SQL
+CatalogService ..> DAL : uses SQL
+ReservationService ..> DAL : uses SQL
+PaymentService ..> DAL : uses SQL
+DeliveryService ..> DAL : uses SQL
+ReviewService ..> DAL : uses SQL
+
+PaymentService ..> ReservationService : version/graceExpiresAt/UTC
+PaymentService ..> DeliveryService : cost/time calculation
+
+' ============================================================
+' Boundary port connections
+' ============================================================
+HTTPIn ..> RestApi : lollipop
+PaymentWebhookIn ..> RestApi : lollipop
+DeliveryWebhookIn ..> RestApi : lollipop
+PSPOut ..> PaymentService : lollipop
+DeliveryOut ..> DeliveryService : lollipop
+SQLOut ..> DAL : lollipop
+
+' ============================================================
+' Excluded items (not drawn - out of scope):
+' ============================================================
+' EARS-11, OAuth, Email/SMS, Message Queue, CASHIER, CASH, POS_TERMINAL
+@enduml
