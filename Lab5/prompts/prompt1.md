@@ -24,22 +24,29 @@
 - Файл: `Lab5/spec.md` (commit: `191df977dbbee873e16d34a564e41eaf0b5c040e`)
 
 ## Очікуваний результат
-- `Lab5/artifacts/component-diagram.puml`
-- `Lab5/artifacts/component-diagram.png`
+- `Lab5/artifacts/component-diagram.puml` створено
+- `Lab5/artifacts/component-diagram.png` створено
 
 ## Аудит результатів
 
-- **Статус**: 
+- **Статус**: Не прийнято
 
-- **Хеш коміту згенерованих артефактів**: 
+- **Хеш коміту згенерованих артефактів**: `3e1c960eb3508a9a0e1ed7788adc44fce1e61227` 
 
 - **Згенеровані файли**:
-- 
+- `Lab5/artifacts/component-diagram.puml`
+- `Lab5/artifacts/component-diagram.png`
 
 - **Огляд результатів**:
-  - 
+    - Зовсім не відмальовані порти. Усі зв'язки до `Payment Gateway`, `Delivery Service` і `DimPenShelf DB` ідуть напряму в обхід портів. -->
+    - Відсутня нотація `lollipop` / `socket`: не оголошено жодного `interface`; замість `-()` і `--(` всюди використано звичайні пунктирні стрілки `..>`
+    - Неправильний напрямок залежностей `RestApi ..> WebUI` (`IRestApi`) і `PaymentGateway ..> WebUI` розвернуті навпаки (має бути від споживача `Web UI` до постачальника).
+    - `Reader` і `Author` не з'єднані з `Web UI`.
+    - `DimPenShelf DB` зображено прямокутником (`component`), а не циліндром `database`.
+    - Відсутній `skinparam linetype ortho` (немає ліній під 90°). До того ж у діаграмі всі лінії переплітаються і сходяться, що не читабельно.
 
 - **Необхідні зміни**:
-  - 
-
-- **Висновок**:
+    - Видалити зовнішні дублікати `<<boundary>>`, перенести справжні `portin` (`HTTP in`, `payment webhook in`, `delivery webhook in`) і `portout` (`PSP out`, `Delivery out`, `SQL out`) на межу `DimPenShelf Backend`.
+    - Оголосити реальні `interface` (`IRestApi`, `IPaymentPage`, `IPaymentWebhook`, `IDeliveryWebhook`, `IPaymentsApi`, `IDeliveryApi`, `ISqlDriver`, `IClock`) і з'єднати їх через `lollipop` / `socket` із портами, зовнішніми системами, `SystemClock` та `Web UI` у правильному напрямку.
+    - Замінити `DimPenShelf DB` на циліндр, прибрати зайві обгортки й `<<Reader>>` / `<<internal>>`, згорнути `Data Access Layer` в один компонент (перелік 8 сутностей - в описі/нотатці) та з'єднати `Reader` із `Web UI` і `Payment Gateway`.
+    - Залишити пунктирні стрілки `..>` лише для внутрішніх залежностей усередині шарів (з коректними підписами або без слова `provides` від споживача) і додати `skinparam linetype ortho`.
