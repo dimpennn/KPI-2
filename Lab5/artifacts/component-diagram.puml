@@ -5,8 +5,9 @@ skinparam componentStyle uml2
 skinparam linetype ortho
 skinparam monochrome true
 skinparam shadowing false
-skinparam nodesep 45
-skinparam ranksep 50
+skinparam nodesep 55
+skinparam ranksep 65
+skinparam padding 6
 top to bottom direction
 
 ' ============================================================
@@ -22,12 +23,10 @@ Author -left-|> Reader
 component "Payment Gateway" as PG <<external>>
 note left of PG
   TLS 1.3, 3DS (NFR-05)
-  <= 50 000 UAH
-  graceExpiresAt +5m (ADR-0006)
 end note
 
 component "Delivery Service" as ExtDS <<external>>
-note right of ExtDS
+note top of ExtDS
   Push webhooks (ADR-0005)
 end note
 
@@ -59,6 +58,11 @@ rectangle "DimPenShelf" {
 
     package "Services" as ServicesPkg {
       component "PaymentService" as PaySvc
+      note left of PaySvc
+        <= 50 000 UAH
+        graceExpiresAt +5m
+        (ADR-0006)
+      end note
       component "ReservationService" as ResSvc
       component "AuthService" as AuthSvc
       component "CatalogService" as CatSvc
@@ -67,17 +71,15 @@ rectangle "DimPenShelf" {
 
       interface "IClock" as IClock
       component "SystemClock" as Clock
-      note left of Clock
+      note right of Clock
         Single UTC source
         (ADR-0004)
       end note
     }
 
-    component "Data Access Layer" as DAL
+    component "Data Access Layer\n(User, Book, BookCopy, Reservation, Delivery, Payment, Receipt, Review)" as DAL
     note right of DAL
       UUIDv7 (ADR-0000), 3NF (ADR-0002)
-      User, Book, BookCopy, Reservation,
-      Delivery, Payment, Receipt, Review
     end note
 
     portout "PSP out" as pPsp
@@ -95,7 +97,7 @@ rectangle "DimPenShelf" {
 }
 
 ' ============================================================
-' Layout Hints (horizontal layers, top to bottom)
+' Layout Hints (horizontal layers, clean vertical hierarchy)
 ' ============================================================
 pPayWh -[hidden]right-> pHttp
 pHttp -[hidden]right-> pDelWh
@@ -109,13 +111,12 @@ RevSvc -[hidden]right-> DelSvc
 pPsp -[hidden]right-> pSql
 pSql -[hidden]right-> pDelOut
 
+IPaymentPage -[hidden]down-> IPaymentWebhook
 WebUI -[hidden]down-> IRestApi
 IRestApi -[hidden]down-> pHttp
-IClock -[hidden]down-> Clock
+IClock -[hidden]down-> DAL
 Clock -[hidden]down-> DAL
 DAL -[hidden]down-> pSql
-pSql -[hidden]down-> ISqlDriver
-ISqlDriver -[hidden]down-> DB
 
 ' ============================================================
 ' Actor Associations
@@ -127,7 +128,7 @@ Reader --> IPaymentPage
 ' Provided and Required Interfaces (lollipop / socket)
 ' ============================================================
 WebUI --( IRestApi
-pHttp -() IRestApi
+IRestApi -- pHttp
 
 WebUI --( IPaymentPage
 PG -() IPaymentPage
@@ -145,9 +146,9 @@ pDelOut --( IDeliveryApi
 ExtDS -() IDeliveryApi
 
 pSql --( ISqlDriver
-DB -() ISqlDriver
+ISqlDriver -right- DB
 
-Clock -() IClock
+IClock -right- Clock
 PaySvc --( IClock
 ResSvc --( IClock
 AuthSvc --( IClock
