@@ -1,0 +1,191 @@
+@startuml
+title DimPenShelf — Component Diagram
+
+skinparam componentStyle uml2
+skinparam linetype ortho
+skinparam monochrome true
+skinparam shadowing false
+skinparam nodesep 55
+skinparam ranksep 65
+skinparam padding 6
+top to bottom direction
+
+' ============================================================
+' Actors (outside DimPenShelf boundary)
+' ============================================================
+actor "Reader" as Reader
+actor "Author" as Author
+Author -left-|> Reader
+
+' ============================================================
+' External Systems & Cross-Boundary Interfaces
+' ============================================================
+component "Payment Gateway" as PG <<external>>
+note left of PG
+  TLS 1.3, 3DS (NFR-05)
+end note
+
+component "Delivery Service" as ExtDS <<external>>
+note top of ExtDS
+  Push webhooks (ADR-0005)
+end note
+
+interface "IPaymentPage\n(3D Secure)" as IPaymentPage
+interface "IPaymentWebhook" as IPaymentWebhook
+interface "IDeliveryWebhook" as IDeliveryWebhook
+interface "IPaymentsApi" as IPaymentsApi
+interface "IDeliveryApi" as IDeliveryApi
+
+' ============================================================
+' System Boundary: DimPenShelf
+' ============================================================
+rectangle "DimPenShelf" {
+  component "Web UI" as WebUI
+
+  interface "IRestApi" as IRestApi
+
+  component "DimPenShelf Backend" as Backend {
+    portin "payment webhook in" as pPayWh
+    portin "HTTP in" as pHttp
+    portin "delivery webhook in" as pDelWh
+
+    component "REST API" as RestApi
+    note right of RestApi
+      /api/v1/*, auth & roles (401)
+      in-memory queue (NFR-04)
+      webhook signature check (NFR-05)
+    end note
+
+    package "Services" as ServicesPkg {
+      component "PaymentService" as PaySvc
+      note left of PaySvc
+        <= 50 000 UAH
+        graceExpiresAt +5m
+        (ADR-0006)
+      end note
+      component "ReservationService" as ResSvc
+      component "AuthService" as AuthSvc
+      component "CatalogService" as CatSvc
+      component "ReviewService" as RevSvc
+      component "DeliveryService" as DelSvc
+
+      interface "IClock" as IClock
+      component "SystemClock" as Clock
+      note right of Clock
+        Single UTC source
+        (ADR-0004)
+      end note
+    }
+
+    component "Data Access Layer\n(User, Book, BookCopy, Reservation, Delivery, Payment, Receipt, Review)" as DAL
+    note right of DAL
+      UUIDv7 (ADR-0000), 3NF (ADR-0002)
+    end note
+
+    portout "PSP out" as pPsp
+    portout "SQL out" as pSql
+    portout "Delivery out" as pDelOut
+  }
+
+  interface "ISqlDriver" as ISqlDriver
+
+  database "DimPenShelf DB" as DB
+  note right of DB
+    8 entities, UTC, built-in TTL (ADR-0003)
+    No card data stored (NFR-05)
+  end note
+}
+
+' ============================================================
+' Layout Hints (horizontal layers, clean vertical hierarchy)
+' ============================================================
+pPayWh -[hidden]right-> pHttp
+pHttp -[hidden]right-> pDelWh
+
+PaySvc -[hidden]right-> ResSvc
+ResSvc -[hidden]right-> AuthSvc
+AuthSvc -[hidden]right-> CatSvc
+CatSvc -[hidden]right-> RevSvc
+RevSvc -[hidden]right-> DelSvc
+
+pPsp -[hidden]right-> pSql
+pSql -[hidden]right-> pDelOut
+
+IPaymentPage -[hidden]down-> IPaymentWebhook
+WebUI -[hidden]down-> IRestApi
+IRestApi -[hidden]down-> pHttp
+IClock -[hidden]down-> DAL
+Clock -[hidden]down-> DAL
+DAL -[hidden]down-> pSql
+
+' ============================================================
+' Actor Associations
+' ============================================================
+Reader --> WebUI
+Reader --> IPaymentPage
+
+' ============================================================
+' Provided and Required Interfaces (lollipop / socket)
+' ============================================================
+WebUI --( IRestApi
+IRestApi -- pHttp
+
+WebUI --( IPaymentPage
+PG -() IPaymentPage
+
+PG --( IPaymentWebhook
+pPayWh -() IPaymentWebhook
+
+ExtDS --( IDeliveryWebhook
+pDelWh -() IDeliveryWebhook
+
+pPsp --( IPaymentsApi
+PG -() IPaymentsApi
+
+pDelOut --( IDeliveryApi
+ExtDS -() IDeliveryApi
+
+pSql --( ISqlDriver
+ISqlDriver -right- DB
+
+IClock -right- Clock
+PaySvc --( IClock
+ResSvc --( IClock
+AuthSvc --( IClock
+CatSvc --( IClock
+RevSvc --( IClock
+DelSvc --( IClock
+
+' ============================================================
+' Port Delegation (solid arrows inside Backend)
+' ============================================================
+pPayWh --> RestApi
+pHttp --> RestApi
+pDelWh --> RestApi
+
+' ============================================================
+' Internal Dependencies (dashed arrows, consumer -> provider)
+' ============================================================
+RestApi ..> PaySvc
+RestApi ..> ResSvc
+RestApi ..> AuthSvc
+RestApi ..> CatSvc
+RestApi ..> RevSvc
+RestApi ..> DelSvc
+
+PaySvc .right.> ResSvc
+PaySvc .right.> DelSvc
+
+PaySvc ..> DAL
+ResSvc ..> DAL
+AuthSvc ..> DAL
+CatSvc ..> DAL
+RevSvc ..> DAL
+DelSvc ..> DAL
+
+PaySvc ..> pPsp
+DAL ..> pSql
+DelSvc ..> pDelOut
+
+' Excluded (out of scope): EARS-11, OAuth, Email/SMS, Message Queue, CASHIER, CASH, POS_TERMINAL
+@enduml
