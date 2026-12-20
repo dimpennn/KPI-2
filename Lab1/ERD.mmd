@@ -48,6 +48,7 @@ erDiagram
         timestamp reserved_at
         timestamp expires_at
         ReservationStatus status
+        int version
     }
 
     Delivery {
@@ -69,6 +70,7 @@ erDiagram
         PaymentStatus status
         string external_transaction_id
         timestamp created_at
+        timestamp graceExpiresAt
     }
 
     Receipt {
